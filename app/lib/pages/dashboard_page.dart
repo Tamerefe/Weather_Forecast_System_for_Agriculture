@@ -16,7 +16,8 @@ class _DashboardPageState extends State<DashboardPage> {
   String _temperature = "Loading...";
   String _humidity = "--";
   String _wind = "--";
-  String _selectedLocation = "Izmir";
+  String? _error;
+  String get _selectedLocation => selectedCity.value;
   final List<String> _locations = [
     "Izmir",
     "Istanbul",
@@ -33,27 +34,51 @@ class _DashboardPageState extends State<DashboardPage> {
     "Hatay"
   ];
 
+  final WeatherService _weatherService = WeatherService();
+
   @override
   void initState() {
     super.initState();
+    selectedCity.addListener(_onCityChanged);
     _fetchWeather();
   }
 
-  void _fetchWeather() async {
-    final weatherService = WeatherService();
+  @override
+  void dispose() {
+    selectedCity.removeListener(_onCityChanged);
+    super.dispose();
+  }
+
+  void _onCityChanged() => _fetchWeather();
+
+  Future<void> _fetchWeather({bool forceRefresh = false}) async {
+    final requestedLocation = _selectedLocation;
+    setState(() {
+      _temperature = "Loading...";
+      _humidity = "--";
+      _wind = "--";
+      _error = null;
+    });
     try {
-      final weather = await weatherService.getWeather(_selectedLocation);
+      final weather = await _weatherService.getWeather(requestedLocation,
+          forceRefresh: forceRefresh);
+      // The widget may have been disposed, or the user may have picked another
+      // city, while the request was in flight.
+      if (!mounted || requestedLocation != _selectedLocation) return;
       setState(() {
-        _temperature = "${weather['temp']}°C";
-        _humidity = "${weather['humidity']}%";
-        _wind = "${weather['wind']} km/h";
+        _temperature = weather.temperatureText;
+        _humidity = weather.humidityText;
+        _wind = weather.windText;
+        _error = weather.success ? null : weather.error;
       });
     } catch (e) {
-      logger.i('Error in _fetchWeather: $e');
+      logger.e('Error in _fetchWeather: $e');
+      if (!mounted || requestedLocation != _selectedLocation) return;
       setState(() {
-        _temperature = "Error";
+        _temperature = "--";
         _humidity = "--";
         _wind = "--";
+        _error = "Could not load weather data";
       });
     }
   }
@@ -74,6 +99,22 @@ class _DashboardPageState extends State<DashboardPage> {
               child: Column(
                 children: [
                   _buildLocationSelector(isSmallScreen),
+                  if (_error != null) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(Icons.error_outline,
+                            color: Colors.redAccent, size: 18),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            _error!,
+                            style: const TextStyle(color: Colors.redAccent),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   SizedBox(height: isSmallScreen ? 12 : 16),
                   _buildWeatherWidget(isSmallScreen),
                   SizedBox(height: isSmallScreen ? 16 : 20),
@@ -123,13 +164,9 @@ class _DashboardPageState extends State<DashboardPage> {
                   }).toList(),
                   onChanged: (String? newValue) {
                     if (newValue != null) {
-                      setState(() {
-                        _selectedLocation = newValue;
-                        _temperature = "Loading...";
-                        _humidity = "--";
-                        _wind = "--";
-                      });
-                      _fetchWeather();
+                      // Notifies every listening page (this one included),
+                      // which then fetches the weather for the new city.
+                      selectedCity.value = newValue;
                     }
                   },
                 ),
@@ -138,14 +175,7 @@ class _DashboardPageState extends State<DashboardPage> {
           ),
           SizedBox(width: 12),
           IconButton(
-            onPressed: () {
-              setState(() {
-                _temperature = "Loading...";
-                _humidity = "--";
-                _wind = "--";
-              });
-              _fetchWeather();
-            },
+            onPressed: () => _fetchWeather(forceRefresh: true),
             icon: Icon(Icons.refresh,
                 color: Colors.white, size: isSmallScreen ? 24 : 28),
             tooltip: "Refresh weather data",

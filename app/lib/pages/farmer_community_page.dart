@@ -31,6 +31,12 @@ class _FarmerCommunityPageState extends State<FarmerCommunityPage> {
   ];
 
   @override
+  void dispose() {
+    _messageController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
@@ -201,12 +207,16 @@ class _FarmerCommunityPageState extends State<FarmerCommunityPage> {
 
   void _sendMessage() {
     if (_messageController.text.trim().isNotEmpty) {
+      final now = DateTime.now();
+      // Zero-pad so 10:05 is not shown as "10:5".
+      final time = "${now.hour.toString().padLeft(2, '0')}:"
+          "${now.minute.toString().padLeft(2, '0')}";
       setState(() {
         _messages.add(
           ChatMessage(
             sender: "Tamer Akipek",
             message: _messageController.text,
-            time: "${DateTime.now().hour}:${DateTime.now().minute}",
+            time: time,
             isMe: true,
           ),
         );

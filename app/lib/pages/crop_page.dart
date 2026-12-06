@@ -12,8 +12,33 @@ class _CropPageState extends State<CropPage> {
   // Aktif seçilen mahsul
   String _selectedCrop = 'Olive';
 
-  // Tema değişkeni (aydınlık/karanlık mod)
-  bool _isDarkMode = true;
+  // Crops the farmer grows (name + area in hectares). New ones are added via
+  // the "Add New Crop" dialog.
+  final List<Map<String, dynamic>> _myCrops = [
+    {'name': 'Olive', 'hectares': 12.0},
+  ];
+
+  Map<String, dynamic>? get _selectedMyCrop {
+    for (final crop in _myCrops) {
+      if (crop['name'] == _selectedCrop) return crop;
+    }
+    return null;
+  }
+
+  String get _activeCropSubtitle {
+    final crop = _selectedMyCrop;
+    if (_selectedCrop == 'Olive') {
+      return "Mediterranean Olive • 12 hectares • Planted: June 2020";
+    }
+    if (crop != null) {
+      return "${_formatHectares(crop['hectares'] as double)} hectares";
+    }
+    return "Alternative crop";
+  }
+
+  static String _formatHectares(double value) => value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toString();
 
   // Demo alternatif mahsuller listesi
   final List<Map<String, dynamic>> _alternativeCrops = [
@@ -36,31 +61,7 @@ class _CropPageState extends State<CropPage> {
     return SafeArea(
       child: Column(
         children: [
-          AppHeader(
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.notifications_outlined),
-                  onPressed: () {
-                    // Show notifications or alerts related to crops
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text('Notifications coming soon!')),
-                    );
-                  },
-                ),
-                IconButton(
-                  icon: Icon(_isDarkMode ? Icons.light_mode : Icons.dark_mode),
-                  onPressed: () {
-                    setState(() {
-                      _isDarkMode = !_isDarkMode;
-                    });
-                  },
-                ),
-              ],
-            ),
-          ),
+          const AppHeader(),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16.0),
@@ -175,9 +176,9 @@ class _CropPageState extends State<CropPage> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  "Mediterranean Olive • 12 hectares • Planted: June 2020",
-                  style: TextStyle(
+                Text(
+                  _activeCropSubtitle,
+                  style: const TextStyle(
                     fontSize: 15,
                     color: Colors.white70,
                   ),
@@ -192,6 +193,21 @@ class _CropPageState extends State<CropPage> {
                     _CropStatItem(value: "Moderate", label: "Water"),
                   ],
                 ),
+                if (_myCrops.length > 1) ...[
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _myCrops.map((crop) {
+                      final name = crop['name'] as String;
+                      return ChoiceChip(
+                        label: Text(name),
+                        selected: name == _selectedCrop,
+                        onSelected: (_) => setState(() => _selectedCrop = name),
+                      );
+                    }).toList(),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1258,52 +1274,28 @@ class _CropPageState extends State<CropPage> {
     );
   }
 
-  // add new crop chat
-  void _showAddCropDialog() {
-    showDialog(
+  // Add new crop dialog
+  Future<void> _showAddCropDialog() async {
+    final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Colors.grey.shade900,
-        title:
-            const Text('Add New Crop', style: TextStyle(color: Colors.white)),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              decoration: InputDecoration(
-                hintText: 'Crop Name',
-                hintStyle: TextStyle(color: Colors.grey),
-              ),
-              style: TextStyle(color: Colors.white),
-            ),
-            SizedBox(height: 16),
-            TextField(
-              decoration: InputDecoration(
-                hintText: 'Hectares',
-                hintStyle: TextStyle(color: Colors.grey),
-              ),
-              keyboardType: TextInputType.number,
-              style: TextStyle(color: Colors.white),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            child: const Text('Cancel'),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green,
-            ),
-            child: const Text('Add'),
-            onPressed: () {
-              // Burada add new crop ekleme mantığı eklenecek
-              Navigator.of(context).pop();
-            },
-          ),
-        ],
-      ),
+      builder: (context) => const _AddCropDialog(),
+    );
+    if (result == null || !mounted) return;
+
+    final name = result['name'] as String;
+    setState(() {
+      final existing = _myCrops.indexWhere(
+          (c) => (c['name'] as String).toLowerCase() == name.toLowerCase());
+      if (existing >= 0) {
+        _myCrops[existing]['hectares'] = result['hectares'];
+        _selectedCrop = _myCrops[existing]['name'] as String;
+      } else {
+        _myCrops.add(result);
+        _selectedCrop = name;
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$name added to your crops')),
     );
   }
 
@@ -1554,4 +1546,88 @@ class PieChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Dialog for adding a crop. Owns its controllers so they are disposed only
+/// after the dialog is fully closed. Returns `{'name': String, 'hectares': double}`.
+class _AddCropDialog extends StatefulWidget {
+  const _AddCropDialog();
+
+  @override
+  State<_AddCropDialog> createState() => _AddCropDialogState();
+}
+
+class _AddCropDialogState extends State<_AddCropDialog> {
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _hectaresController = TextEditingController();
+  String? _nameError;
+  String? _hectaresError;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _hectaresController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _nameController.text.trim();
+    // Accept both "2.5" and "2,5".
+    final hectares =
+        double.tryParse(_hectaresController.text.trim().replaceAll(',', '.'));
+    setState(() {
+      _nameError = name.isEmpty ? 'Please enter a crop name' : null;
+      _hectaresError = (hectares == null || hectares <= 0)
+          ? 'Please enter a valid area'
+          : null;
+    });
+    if (_nameError != null || _hectaresError != null) return;
+    Navigator.of(context).pop({'name': name, 'hectares': hectares});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: Colors.grey.shade900,
+      title: const Text('Add New Crop', style: TextStyle(color: Colors.white)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _nameController,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              hintText: 'Crop Name',
+              hintStyle: const TextStyle(color: Colors.grey),
+              errorText: _nameError,
+            ),
+            style: const TextStyle(color: Colors.white),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _hectaresController,
+            decoration: InputDecoration(
+              hintText: 'Hectares',
+              hintStyle: const TextStyle(color: Colors.grey),
+              errorText: _hectaresError,
+            ),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: const TextStyle(color: Colors.white),
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          child: const Text('Cancel'),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+          onPressed: _submit,
+          child: const Text('Add'),
+        ),
+      ],
+    );
+  }
 }

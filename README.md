@@ -25,15 +25,25 @@ FarmWeatherApp is a Flutter-based application designed to provide weather foreca
     cd farmweatherapp
     ```
 
-2. Install dependencies:
+2. Install dependencies (the Flutter project lives in the `app/` folder):
     ```sh
+    cd app
     flutter pub get
     ```
 
-3. Run the app:
+3. Create your API key file. Copy `.env.example` to `.env` and put your
+   [OpenWeatherMap](https://openweathermap.org/api) key in it. `.env` is git-ignored.
     ```sh
-    flutter run
+    cp .env.example .env
     ```
+
+4. Run the app, passing the key in at build time:
+    ```sh
+    flutter run --dart-define-from-file=.env
+    ```
+    Without the key the app still starts, but live weather values show `N/A`.
+    Note: any key shipped inside a client app can be extracted from the binary;
+    for production, call the weather API through your own backend instead.
 
 ## Project Structure
 

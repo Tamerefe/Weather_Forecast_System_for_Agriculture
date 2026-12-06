@@ -4,16 +4,7 @@ import '../services/notification_page.dart';
 import '../pages/farmer_community_page.dart'; // Add this import for the community page
 
 class AppHeader extends StatelessWidget {
-  final Widget? leading;
-  final Widget? trailing;
-  final String? title;
-
-  const AppHeader({
-    super.key,
-    this.leading,
-    this.trailing,
-    this.title,
-  });
+  const AppHeader({super.key});
 
   // Get greeting based on time of day
   String _getGreeting() {

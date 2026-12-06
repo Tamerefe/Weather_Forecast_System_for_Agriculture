@@ -1,16 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 // Import the page files
 import 'pages/dashboard_page.dart';
 import 'pages/crop_page.dart';
 import 'pages/weather_page.dart';
 import 'pages/profile_page.dart';
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-
-  await dotenv.load(fileName: ".env");
-
+void main() {
   runApp(const FarmWeatherApp());
 }
 
@@ -56,7 +51,12 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _pages[_currentIndex],
+      // IndexedStack keeps every tab's State alive, so data such as calendar
+      // events is not lost when the user switches tabs.
+      body: IndexedStack(
+        index: _currentIndex,
+        children: _pages,
+      ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) {

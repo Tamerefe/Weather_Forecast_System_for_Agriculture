@@ -50,7 +50,6 @@ app.*.map.json
 .flutter-plugins
 .flutter-plugins-dependencies
 .packages
-pubspec.lock  # Genellikle paylaşılır, ancak bazı ekipler bunu hariç tutar
 
 # Android
 /android/app/build/
@@ -60,11 +59,14 @@ pubspec.lock  # Genellikle paylaşılır, ancak bazı ekipler bunu hariç tutar
 /android/gradlew
 /android/gradlew.bat
 /android/local.properties
-/android/key.properties  # Uygulama imzalama bilgileri (çok önemli - güvenlik!)
+# Uygulama imzalama bilgileri (çok önemli - güvenlik!)
+/android/key.properties
 /android/app/debug
 /android/app/profile
 /android/app/release
-/android/**/*.jks        # Anahtar depoları (çok önemli - güvenlik!)
+# Anahtar depoları (çok önemli - güvenlik!)
+/android/**/*.jks
+/android/**/*.keystore
 
 # iOS
 /ios/Flutter/ephemeral/

@@ -10,29 +10,28 @@ class WeatherPage extends StatefulWidget {
   State<WeatherPage> createState() => _WeatherPageState();
 }
 
-class _WeatherPageState extends State<WeatherPage>
-    with AutomaticKeepAliveClientMixin {
+class _WeatherPageState extends State<WeatherPage> {
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
   // Events map with automatic cleanup
   final Map<DateTime, List<Map<String, dynamic>>> _events = {};
   bool _isRefreshing = false;
-  late Future<Map<String, dynamic>> _weatherFuture;
+  late Future<WeatherData> _weatherFuture;
   final WeatherService _weatherService = WeatherService();
-
-  @override
-  bool get wantKeepAlive => true; // Keep state alive to prevent rebuilding
 
   @override
   void initState() {
     super.initState();
-    _weatherFuture = _weatherService.getCachedWeather('Istanbul');
+    // Use the same city the user picked on the Dashboard.
+    _weatherFuture = _weatherService.getWeather(selectedCity.value);
+    selectedCity.addListener(_onCityChanged);
     // Schedule memory cleanup every 5 minutes
     _scheduleMemoryCleanup();
   }
 
   @override
   void dispose() {
+    selectedCity.removeListener(_onCityChanged);
     // Clean up resources
     _events.clear();
     super.dispose();
@@ -52,18 +51,27 @@ class _WeatherPageState extends State<WeatherPage>
     _events.removeWhere((date, events) => date.isBefore(cutoffDate));
   }
 
-  void _refreshWeather() async {
-    if (!_isRefreshing && mounted) {
-      setState(() {
-        _isRefreshing = true;
-      });
+  void _onCityChanged() {
+    setState(() {
+      _weatherFuture = _weatherService.getWeather(selectedCity.value);
+    });
+  }
 
-      // Refresh weather data
-      _weatherFuture = _weatherService.getWeather('Istanbul');
+  // Returns a Future so RefreshIndicator keeps its spinner until the request
+  // has actually finished.
+  Future<void> _refreshWeather() async {
+    if (_isRefreshing || !mounted) return;
 
-      // Wait for completion
-      await _weatherFuture;
+    final future =
+        _weatherService.getWeather(selectedCity.value, forceRefresh: true);
+    setState(() {
+      _isRefreshing = true;
+      _weatherFuture = future;
+    });
 
+    try {
+      await future;
+    } finally {
       if (mounted) {
         setState(() {
           _isRefreshing = false;
@@ -100,120 +108,12 @@ class _WeatherPageState extends State<WeatherPage>
     }
   }
 
-  Future<Map<String, dynamic>?> _showEventDialog(BuildContext context) async {
-    final titleController = TextEditingController();
-    final notesController = TextEditingController();
-    String selectedCategory = 'Harvest';
-    TimeOfDay selectedTime = TimeOfDay.now();
-
-    try {
-      return await showDialog<Map<String, dynamic>>(
-        context: context,
-        barrierDismissible: true,
-        builder: (context) => StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-            title: const Text("Add Farm Event"),
-            content: SingleChildScrollView(
-              child: SizedBox(
-                width: MediaQuery.of(context).size.width * 0.8,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: titleController,
-                      decoration: const InputDecoration(
-                        labelText: "Event Title",
-                        hintText: "Enter event title",
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      value: selectedCategory,
-                      decoration: const InputDecoration(labelText: "Category"),
-                      items: [
-                        'Harvest',
-                        'Planting',
-                        'Pruning',
-                        'Fertilizing',
-                        'Irrigation',
-                        'Pest Control',
-                        'Other'
-                      ]
-                          .map((category) => DropdownMenuItem(
-                                value: category,
-                                child: Text(category),
-                              ))
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setDialogState(() {
-                            selectedCategory = value;
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    ListTile(
-                      title: const Text("Time"),
-                      subtitle: Text(selectedTime.format(context)),
-                      trailing: const Icon(Icons.access_time),
-                      onTap: () async {
-                        final picked = await showTimePicker(
-                          context: context,
-                          initialTime: selectedTime,
-                        );
-                        if (picked != null) {
-                          setDialogState(() {
-                            selectedTime = picked;
-                          });
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: notesController,
-                      decoration: const InputDecoration(
-                        labelText: "Notes",
-                        hintText: "Add additional details",
-                      ),
-                      maxLines: 3,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text("Cancel"),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  final title = titleController.text.trim();
-                  if (title.isNotEmpty) {
-                    Navigator.pop(context, {
-                      'title': title,
-                      'category': selectedCategory,
-                      'time': selectedTime.format(context),
-                      'notes': notesController.text.trim(),
-                    });
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text("Please enter an event title")),
-                    );
-                  }
-                },
-                child: const Text("Save"),
-              ),
-            ],
-          ),
-        ),
-      );
-    } finally {
-      titleController.dispose();
-      notesController.dispose();
-    }
+  Future<Map<String, dynamic>?> _showEventDialog(BuildContext context) {
+    return showDialog<Map<String, dynamic>>(
+      context: context,
+      barrierDismissible: true,
+      builder: (context) => const _AddEventDialog(),
+    );
   }
 
   List<Map<String, dynamic>> _getEventsForDay(DateTime day) {
@@ -225,9 +125,10 @@ class _WeatherPageState extends State<WeatherPage>
     setState(() {
       final normalizedDay = DateTime.utc(day.year, day.month, day.day);
       if (_events.containsKey(normalizedDay)) {
-        _events[normalizedDay]!.removeWhere((event) =>
-            event['title'] == eventToDelete['title'] &&
-            event['time'] == eventToDelete['time']);
+        // Remove only this exact event, not every event that happens to
+        // share its title and time.
+        _events[normalizedDay]!
+            .removeWhere((event) => identical(event, eventToDelete));
 
         if (_events[normalizedDay]!.isEmpty) {
           _events.remove(normalizedDay);
@@ -238,15 +139,13 @@ class _WeatherPageState extends State<WeatherPage>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context); // Required for AutomaticKeepAliveClientMixin
-
     return SafeArea(
       child: Column(
         children: [
           const AppHeader(),
           Expanded(
             child: RefreshIndicator(
-              onRefresh: () async => _refreshWeather(),
+              onRefresh: _refreshWeather,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(16.0),
@@ -271,7 +170,7 @@ class _WeatherPageState extends State<WeatherPage>
   }
 
   Widget _buildCurrentWeatherWithFuture() {
-    return FutureBuilder<Map<String, dynamic>>(
+    return FutureBuilder<WeatherData>(
       future: _weatherFuture,
       builder: (context, snapshot) {
         return Container(
@@ -291,12 +190,14 @@ class _WeatherPageState extends State<WeatherPage>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    "Current Weather at Your Farm",
-                    style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white),
+                  Expanded(
+                    child: Text(
+                      "Current Weather at Your Farm (${selectedCity.value})",
+                      style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white),
+                    ),
                   ),
                   if (_isRefreshing ||
                       snapshot.connectionState == ConnectionState.waiting)
@@ -311,10 +212,12 @@ class _WeatherPageState extends State<WeatherPage>
                 ],
               ),
               const SizedBox(height: 16),
-              if (snapshot.hasData)
+              if (snapshot.hasData && snapshot.data!.success)
                 _buildWeatherContent(snapshot.data!)
+              else if (snapshot.hasData)
+                _buildErrorContent(snapshot.data!.error)
               else if (snapshot.hasError)
-                _buildErrorContent()
+                _buildErrorContent(null)
               else
                 _buildLoadingContent(),
               const SizedBox(height: 16),
@@ -340,7 +243,7 @@ class _WeatherPageState extends State<WeatherPage>
     );
   }
 
-  Widget _buildWeatherContent(Map<String, dynamic> weatherData) {
+  Widget _buildWeatherContent(WeatherData weatherData) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
@@ -349,7 +252,7 @@ class _WeatherPageState extends State<WeatherPage>
             const Icon(Icons.wb_sunny, color: Colors.yellow, size: 50),
             const SizedBox(height: 8),
             Text(
-              "${weatherData['temp']}°C",
+              weatherData.temperatureText,
               style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
@@ -365,9 +268,9 @@ class _WeatherPageState extends State<WeatherPage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildWeatherDetail(
-                Icons.water_drop, "Humidity: ${weatherData['humidity']}%"),
+                Icons.water_drop, "Humidity: ${weatherData.humidityText}"),
             const SizedBox(height: 8),
-            _buildWeatherDetail(Icons.air, "Wind: ${weatherData['wind']} km/h"),
+            _buildWeatherDetail(Icons.air, "Wind: ${weatherData.windText}"),
             const SizedBox(height: 8),
             _buildWeatherDetail(Icons.thermostat, "Real-time data"),
           ],
@@ -376,14 +279,15 @@ class _WeatherPageState extends State<WeatherPage>
     );
   }
 
-  Widget _buildErrorContent() {
-    return const Center(
+  Widget _buildErrorContent(String? message) {
+    return Center(
       child: Column(
         children: [
-          Icon(Icons.error_outline, color: Colors.white, size: 50),
-          SizedBox(height: 8),
-          Text("Error loading weather data",
-              style: TextStyle(color: Colors.white, fontSize: 16)),
+          const Icon(Icons.error_outline, color: Colors.white, size: 50),
+          const SizedBox(height: 8),
+          Text(message ?? "Error loading weather data",
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 16)),
         ],
       ),
     );
@@ -774,6 +678,130 @@ class _WeatherPageState extends State<WeatherPage>
         Icon(icon, color: Colors.white, size: 16),
         const SizedBox(width: 8),
         Text(text, style: const TextStyle(fontSize: 16, color: Colors.white)),
+      ],
+    );
+  }
+}
+
+/// Dialog for adding a farm event. It owns its TextEditingControllers and
+/// disposes them in [dispose], i.e. only after the dialog route (including its
+/// closing animation) has been removed from the tree.
+class _AddEventDialog extends StatefulWidget {
+  const _AddEventDialog();
+
+  @override
+  State<_AddEventDialog> createState() => _AddEventDialogState();
+}
+
+class _AddEventDialogState extends State<_AddEventDialog> {
+  final TextEditingController titleController = TextEditingController();
+  final TextEditingController notesController = TextEditingController();
+  String selectedCategory = 'Harvest';
+  TimeOfDay selectedTime = TimeOfDay.now();
+
+  @override
+  void dispose() {
+    titleController.dispose();
+    notesController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text("Add Farm Event"),
+      content: SingleChildScrollView(
+        child: SizedBox(
+          width: MediaQuery.of(context).size.width * 0.8,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleController,
+                decoration: const InputDecoration(
+                  labelText: "Event Title",
+                  hintText: "Enter event title",
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                decoration: const InputDecoration(labelText: "Category"),
+                items: [
+                  'Harvest',
+                  'Planting',
+                  'Pruning',
+                  'Fertilizing',
+                  'Irrigation',
+                  'Pest Control',
+                  'Other'
+                ]
+                    .map((category) => DropdownMenuItem(
+                          value: category,
+                          child: Text(category),
+                        ))
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      selectedCategory = value;
+                    });
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                title: const Text("Time"),
+                subtitle: Text(selectedTime.format(context)),
+                trailing: const Icon(Icons.access_time),
+                onTap: () async {
+                  final picked = await showTimePicker(
+                    context: context,
+                    initialTime: selectedTime,
+                  );
+                  if (picked != null) {
+                    setState(() {
+                      selectedTime = picked;
+                    });
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: notesController,
+                decoration: const InputDecoration(
+                  labelText: "Notes",
+                  hintText: "Add additional details",
+                ),
+                maxLines: 3,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("Cancel"),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            final title = titleController.text.trim();
+            if (title.isNotEmpty) {
+              Navigator.pop(context, {
+                'title': title,
+                'category': selectedCategory,
+                'time': selectedTime.format(context),
+                'notes': notesController.text.trim(),
+              });
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text("Please enter an event title")),
+              );
+            }
+          },
+          child: const Text("Save"),
+        ),
       ],
     );
   }

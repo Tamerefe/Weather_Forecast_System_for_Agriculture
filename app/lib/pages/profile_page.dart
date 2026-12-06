@@ -11,6 +11,8 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage>
     with SingleTickerProviderStateMixin {
   bool _isFarmInfoExpanded = false;
+  // Current on/off state of the settings that have a switch.
+  final Map<String, bool> _switchValues = {'Notifications': true};
   bool _isRefreshing = false;
   late AnimationController _animationController;
   late Animation<double> _animation;
@@ -316,7 +318,6 @@ class _ProfilePageState extends State<ProfilePage>
           _buildSettingItem(
               context, Icons.notifications, "Notifications", true),
           _buildSettingItem(context, Icons.language, "Language", false),
-          _buildSettingItem(context, Icons.dark_mode, "Dark Mode", true),
           _buildSettingItem(context, Icons.sync, "Sync Data", false),
           _buildSettingItem(
               context, Icons.help_outline, "Help & Support", false),
@@ -326,10 +327,20 @@ class _ProfilePageState extends State<ProfilePage>
     );
   }
 
+  void _setSwitch(BuildContext context, String text, bool value) {
+    setState(() => _switchValues[text] = value);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text("$text is now ${value ? 'on' : 'off'}")),
+    );
+  }
+
   Widget _buildSettingItem(
       BuildContext context, IconData icon, String text, bool hasSwitch) {
+    final switchValue = _switchValues[text] ?? false;
     return InkWell(
-      onTap: () => _onSettingTap(context, text),
+      onTap: hasSwitch
+          ? () => _setSwitch(context, text, !switchValue)
+          : () => _onSettingTap(context, text),
       borderRadius: BorderRadius.circular(8),
       splashColor: Color.fromARGB(77, 76, 175, 80), // 30% opacity green
       highlightColor: Color.fromARGB(26, 76, 175, 80), // 10% opacity green
@@ -345,15 +356,9 @@ class _ProfilePageState extends State<ProfilePage>
             ),
             if (hasSwitch)
               Switch(
-                value: true,
-                onChanged: (value) {
-                  // Show feedback when switched
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                        content: Text("$text is now ${value ? 'on' : 'off'}")),
-                  );
-                },
-                activeColor: Colors.green,
+                value: switchValue,
+                onChanged: (value) => _setSwitch(context, text, value),
+                activeThumbColor: Colors.green,
               )
             else
               const Icon(Icons.arrow_forward_ios,
