@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../app_config.dart';
+import '../services/app_storage.dart';
 import '../widgets/app_header.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -12,8 +14,10 @@ class _ProfilePageState extends State<ProfilePage>
     with SingleTickerProviderStateMixin {
   bool _isFarmInfoExpanded = false;
   // Current on/off state of the settings that have a switch.
-  final Map<String, bool> _switchValues = {'Notifications': true};
-  bool _isRefreshing = false;
+  // Persisted with AppStorage so the choice survives app restarts.
+  final Map<String, bool> _switchValues = {
+    'Notifications': AppStorage.loadNotificationsEnabled(),
+  };
   late AnimationController _animationController;
   late Animation<double> _animation;
 
@@ -70,13 +74,11 @@ class _ProfilePageState extends State<ProfilePage>
   }
 
   Future<void> _refreshData() async {
-    setState(() => _isRefreshing = true);
     // Simulate network request
     await Future.delayed(const Duration(seconds: 2));
 
     if (!mounted) return; // Add mounted check after async gap
 
-    setState(() => _isRefreshing = false);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text("Profile updated!")),
     );
@@ -163,7 +165,7 @@ class _ProfilePageState extends State<ProfilePage>
           ),
           const SizedBox(height: 16),
           const Text(
-            "Tamer Akipek",
+            kUserName,
             style: TextStyle(
                 fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
           ),
@@ -171,11 +173,13 @@ class _ProfilePageState extends State<ProfilePage>
           const Text("Olive Farmer",
               style: TextStyle(fontSize: 18, color: Colors.green)),
           const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          // Wrap moves the second item to a new line on narrow screens.
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 20,
+            runSpacing: 8,
             children: [
               _buildInfoItem(Icons.location_on, "İzmir, Turkey"),
-              const SizedBox(width: 20),
               _buildInfoItem(Icons.calendar_today, "Member since 2020"),
             ],
           ),
@@ -199,6 +203,7 @@ class _ProfilePageState extends State<ProfilePage>
 
   Widget _buildInfoItem(IconData icon, String text) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, color: Colors.white, size: 18),
         const SizedBox(width: 6),
@@ -329,6 +334,7 @@ class _ProfilePageState extends State<ProfilePage>
 
   void _setSwitch(BuildContext context, String text, bool value) {
     setState(() => _switchValues[text] = value);
+    if (text == 'Notifications') AppStorage.saveNotificationsEnabled(value);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text("$text is now ${value ? 'on' : 'off'}")),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../widgets/app_header.dart';
+import '../services/app_storage.dart';
 import '../services/weather_service.dart';
 
 class WeatherPage extends StatefulWidget {
@@ -13,8 +14,9 @@ class WeatherPage extends StatefulWidget {
 class _WeatherPageState extends State<WeatherPage> {
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
-  // Events map with automatic cleanup
-  final Map<DateTime, List<Map<String, dynamic>>> _events = {};
+  // Calendar events, persisted with AppStorage so they survive app restarts.
+  final Map<DateTime, List<Map<String, dynamic>>> _events =
+      AppStorage.loadEvents();
   bool _isRefreshing = false;
   late Future<WeatherData> _weatherFuture;
   final WeatherService _weatherService = WeatherService();
@@ -25,30 +27,12 @@ class _WeatherPageState extends State<WeatherPage> {
     // Use the same city the user picked on the Dashboard.
     _weatherFuture = _weatherService.getWeather(selectedCity.value);
     selectedCity.addListener(_onCityChanged);
-    // Schedule memory cleanup every 5 minutes
-    _scheduleMemoryCleanup();
   }
 
   @override
   void dispose() {
     selectedCity.removeListener(_onCityChanged);
-    // Clean up resources
-    _events.clear();
     super.dispose();
-  }
-
-  void _scheduleMemoryCleanup() {
-    Future.delayed(const Duration(minutes: 5), () {
-      if (mounted) {
-        _cleanupOldEvents();
-        _scheduleMemoryCleanup(); // Schedule next cleanup
-      }
-    });
-  }
-
-  void _cleanupOldEvents() {
-    final cutoffDate = DateTime.now().subtract(const Duration(days: 30));
-    _events.removeWhere((date, events) => date.isBefore(cutoffDate));
   }
 
   void _onCityChanged() {
@@ -105,6 +89,7 @@ class _WeatherPageState extends State<WeatherPage> {
           _events[normalizedDay] = [result];
         }
       });
+      AppStorage.saveEvents(_events);
     }
   }
 
@@ -135,6 +120,7 @@ class _WeatherPageState extends State<WeatherPage> {
         }
       }
     });
+    AppStorage.saveEvents(_events);
   }
 
   @override
@@ -323,8 +309,12 @@ class _WeatherPageState extends State<WeatherPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text("Harvest & Farm Calendar",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const Expanded(
+                child: Text("Harvest & Farm Calendar",
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(width: 8),
               ElevatedButton(
                 onPressed: () => _addEvent(context),
                 child: const Text("Add Event"),
@@ -425,7 +415,7 @@ class _WeatherPageState extends State<WeatherPage> {
     }
 
     return CircleAvatar(
-      backgroundColor: iconColor.withOpacity(0.2),
+      backgroundColor: iconColor.withValues(alpha: 0.2),
       child: Icon(iconData, color: iconColor),
     );
   }
@@ -657,9 +647,10 @@ class _WeatherPageState extends State<WeatherPage> {
     );
   }
 
+  // Label above value: the comparison cards are too narrow on small phones to
+  // fit both on one line.
   Widget _buildWeatherDetailRow(String label, String value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Column(
       children: [
         Text(label,
             style: const TextStyle(fontSize: 12, color: Colors.black54)),
@@ -725,7 +716,7 @@ class _AddEventDialogState extends State<_AddEventDialog> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: selectedCategory,
+                initialValue: selectedCategory,
                 decoration: const InputDecoration(labelText: "Category"),
                 items: [
                   'Harvest',

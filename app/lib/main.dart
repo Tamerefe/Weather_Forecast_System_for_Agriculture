@@ -1,11 +1,20 @@
 import 'package:flutter/material.dart';
+import 'services/app_storage.dart';
+import 'services/weather_service.dart';
 // Import the page files
 import 'pages/dashboard_page.dart';
 import 'pages/crop_page.dart';
 import 'pages/weather_page.dart';
 import 'pages/profile_page.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AppStorage.init();
+
+  // Restore the last selected city.
+  final savedCity = AppStorage.loadSelectedCity();
+  if (savedCity != null) selectedCity.value = savedCity;
+
   runApp(const FarmWeatherApp());
 }
 
@@ -18,8 +27,12 @@ class FarmWeatherApp extends StatelessWidget {
       title: 'Farm Weather App',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        primarySwatch: Colors.green,
-        brightness: Brightness.dark,
+        // primarySwatch is ignored with Material 3; seed the color scheme
+        // instead so buttons, switches, etc. actually use the app's green.
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.green,
+          brightness: Brightness.dark,
+        ),
         scaffoldBackgroundColor: const Color(0xFF3C2A21),
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xFF3C2A21),
@@ -67,8 +80,7 @@ class _HomePageState extends State<HomePage> {
         type: BottomNavigationBarType.fixed,
         backgroundColor: const Color(0xFF3C2A21),
         selectedItemColor: Colors.green,
-        unselectedItemColor:
-            Color.fromRGBO(255, 149, 0, 0.6), // Updated from withOpacity
+        unselectedItemColor: Color.fromRGBO(255, 149, 0, 0.6),
         elevation: 0,
         selectedFontSize: 12,
         unselectedFontSize: 10,

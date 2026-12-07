@@ -1,3 +1,4 @@
-# farmweatherapp
+# Farm Weather App
 
-A new Flutter project.
+The Flutter project of FarmWeatherApp. See the [main README](../README.md) for
+setup instructions.

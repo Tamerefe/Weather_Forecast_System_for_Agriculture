@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../app_config.dart';
 
 class FarmerCommunityPage extends StatefulWidget {
   const FarmerCommunityPage({super.key});
@@ -194,8 +195,8 @@ class _FarmerCommunityPageState extends State<FarmerCommunityPage> {
             const SizedBox(width: 8),
             CircleAvatar(
               backgroundColor: Colors.green,
-              child: const Text(
-                "T",
+              child: Text(
+                kUserName.substring(0, 1),
                 style: TextStyle(color: Colors.white),
               ),
             ),
@@ -214,7 +215,7 @@ class _FarmerCommunityPageState extends State<FarmerCommunityPage> {
       setState(() {
         _messages.add(
           ChatMessage(
-            sender: "Tamer Akipek",
+            sender: kUserName,
             message: _messageController.text,
             time: time,
             isMe: true,

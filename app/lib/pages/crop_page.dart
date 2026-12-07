@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/app_storage.dart';
 import '../widgets/app_header.dart';
 
 class CropPage extends StatefulWidget {
@@ -14,9 +15,22 @@ class _CropPageState extends State<CropPage> {
 
   // Crops the farmer grows (name + area in hectares). New ones are added via
   // the "Add New Crop" dialog.
-  final List<Map<String, dynamic>> _myCrops = [
-    {'name': 'Olive', 'hectares': 12.0},
-  ];
+  // Persisted with AppStorage so they survive app restarts.
+  final List<Map<String, dynamic>> _myCrops = AppStorage.loadCrops() ??
+      [
+        {'name': 'Olive', 'hectares': 12.0},
+      ];
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCrop = AppStorage.loadSelectedCrop() ?? _selectedCrop;
+  }
+
+  void _selectCrop(String name) {
+    setState(() => _selectedCrop = name);
+    AppStorage.saveSelectedCrop(name);
+  }
 
   Map<String, dynamic>? get _selectedMyCrop {
     for (final crop in _myCrops) {
@@ -184,8 +198,12 @@ class _CropPageState extends State<CropPage> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                // Wrap instead of Row so the pills move to a second line on
+                // narrow screens instead of overflowing.
+                const Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  runSpacing: 12,
                   children: [
                     _CropStatItem(value: "16-21°C", label: "Ideal Temp"),
                     _CropStatItem(value: "60%", label: "Humidity"),
@@ -203,7 +221,7 @@ class _CropPageState extends State<CropPage> {
                       return ChoiceChip(
                         label: Text(name),
                         selected: name == _selectedCrop,
-                        onSelected: (_) => setState(() => _selectedCrop = name),
+                        onSelected: (_) => _selectCrop(name),
                       );
                     }).toList(),
                   ),
@@ -354,11 +372,14 @@ class _CropPageState extends State<CropPage> {
           children: [
             Icon(Icons.ac_unit, color: Colors.orange),
             SizedBox(width: 10),
-            Text('Frost Protection Tips',
-                style: TextStyle(color: Colors.white)),
+            Expanded(
+              child: Text('Frost Protection Tips',
+                  style: TextStyle(color: Colors.white)),
+            ),
           ],
         ),
-        content: Column(
+        content: SingleChildScrollView(
+            child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -373,7 +394,7 @@ class _CropPageState extends State<CropPage> {
               style: TextStyle(color: Colors.orange.shade300, fontSize: 13),
             ),
           ],
-        ),
+        )),
         actions: [
           TextButton(
             child: Text('Close'),
@@ -406,10 +427,14 @@ class _CropPageState extends State<CropPage> {
             children: [
               Icon(Icons.water_drop, color: Colors.blue),
               SizedBox(width: 10),
-              Text('Adjust Irrigation', style: TextStyle(color: Colors.white)),
+              Expanded(
+                child: Text('Adjust Irrigation',
+                    style: TextStyle(color: Colors.white)),
+              ),
             ],
           ),
-          content: Column(
+          content: SingleChildScrollView(
+              child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -442,7 +467,7 @@ class _CropPageState extends State<CropPage> {
                 style: TextStyle(color: Colors.blue.shade300, fontSize: 13),
               ),
             ],
-          ),
+          )),
           actions: [
             TextButton(
               child: Text('Cancel'),
@@ -478,15 +503,19 @@ class _CropPageState extends State<CropPage> {
           children: [
             Icon(Icons.grass, color: Colors.green),
             SizedBox(width: 10),
-            Text('Pruning Information', style: TextStyle(color: Colors.white)),
+            Expanded(
+              child: Text('Pruning Information',
+                  style: TextStyle(color: Colors.white)),
+            ),
           ],
         ),
-        content: Column(
+        content: SingleChildScrollView(
+            child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Image.asset(
-              'assets/olive_pruning.png',
+              'assets/olive_trees.png',
               height: 150,
               width: double.infinity,
               fit: BoxFit.cover,
@@ -519,7 +548,7 @@ class _CropPageState extends State<CropPage> {
               style: TextStyle(color: Colors.green.shade300, fontSize: 13),
             ),
           ],
-        ),
+        )),
         actions: [
           TextButton(
             child: Text('Close'),
@@ -640,16 +669,18 @@ class _CropPageState extends State<CropPage> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(date,
-                    style: TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.bold)),
-                SizedBox(height: 4),
-                Text(weather,
-                    style: TextStyle(color: Colors.white70, fontSize: 12)),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(date,
+                      style: TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold)),
+                  SizedBox(height: 4),
+                  Text(weather,
+                      style: TextStyle(color: Colors.white70, fontSize: 12)),
+                ],
+              ),
             ),
             Icon(Icons.calendar_today, color: Colors.white54, size: 20)
           ],
@@ -673,69 +704,41 @@ class _CropPageState extends State<CropPage> {
             ),
           ),
         ),
-        GridView.count(
+        GridView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          mainAxisSpacing: 16,
-          crossAxisSpacing: 16,
-          childAspectRatio: 0.9,
+          // A fixed tile height (instead of an aspect ratio) leaves enough
+          // room for the text on narrow screens.
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 16,
+            crossAxisSpacing: 16,
+            mainAxisExtent: 210,
+          ),
           children: [
             _buildToolItem(
               icon: Icons.water_drop,
               label: "Irrigation Calculator",
               description: "Plan your water usage efficiently",
               color: Colors.blue,
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Opening Irrigation Calculator...'),
-                    backgroundColor: Colors.blue,
-                  ),
-                );
-              },
             ),
             _buildToolItem(
               icon: Icons.science,
               label: "Soil Analysis",
               description: "Check soil health and nutrients",
               color: Colors.amber,
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Opening Soil Analysis...'),
-                    backgroundColor: Colors.amber,
-                  ),
-                );
-              },
             ),
             _buildToolItem(
               icon: Icons.calendar_month,
               label: "Harvest Planner",
               description: "Schedule your harvest timeline",
               color: Colors.green,
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Opening Harvest Planner...'),
-                    backgroundColor: Colors.green,
-                  ),
-                );
-              },
             ),
             _buildToolItem(
               icon: Icons.history,
               label: "Crop History",
               description: "View past seasons data",
               color: Colors.purple,
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Opening Crop History...'),
-                    backgroundColor: Colors.purple,
-                  ),
-                );
-              },
             ),
           ],
         ),
@@ -748,7 +751,6 @@ class _CropPageState extends State<CropPage> {
     required String label,
     required String description,
     required Color color,
-    required VoidCallback onTap,
   }) {
     return InkWell(
       onTap: () => _showCropToolDetails(icon, label, description, color),
@@ -789,6 +791,8 @@ class _CropPageState extends State<CropPage> {
             Text(
               label,
               textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
@@ -799,6 +803,8 @@ class _CropPageState extends State<CropPage> {
             Text(
               description,
               textAlign: TextAlign.center,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 12,
                 color: Colors.white.withAlpha((0.7 * 255).round()),
@@ -821,7 +827,7 @@ class _CropPageState extends State<CropPage> {
           children: [
             Icon(icon, color: color),
             SizedBox(width: 10),
-            Text(label, style: TextStyle(color: Colors.white)),
+            Expanded(child: Text(label, style: TextStyle(color: Colors.white))),
           ],
         ),
         content: SingleChildScrollView(
@@ -882,8 +888,10 @@ class _CropPageState extends State<CropPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Water usage this week:',
-                style: TextStyle(color: Colors.white70)),
+            Expanded(
+              child: Text('Water usage this week:',
+                  style: TextStyle(color: Colors.white70)),
+            ),
             Text('3,540 liters', style: TextStyle(color: Colors.white)),
           ],
         ),
@@ -891,7 +899,10 @@ class _CropPageState extends State<CropPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Moisture level:', style: TextStyle(color: Colors.white70)),
+            Expanded(
+              child: Text('Moisture level:',
+                  style: TextStyle(color: Colors.white70)),
+            ),
             Text('68%', style: TextStyle(color: Colors.white)),
           ],
         ),
@@ -899,7 +910,10 @@ class _CropPageState extends State<CropPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Next scheduled:', style: TextStyle(color: Colors.white70)),
+            Expanded(
+              child: Text('Next scheduled:',
+                  style: TextStyle(color: Colors.white70)),
+            ),
             Text('Tomorrow, 06:00', style: TextStyle(color: Colors.white)),
           ],
         ),
@@ -1226,7 +1240,8 @@ class _CropPageState extends State<CropPage> {
       builder: (context) => AlertDialog(
         backgroundColor: Colors.grey.shade900,
         title: Text(cropName, style: const TextStyle(color: Colors.white)),
-        content: Column(
+        content: SingleChildScrollView(
+            child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1238,7 +1253,7 @@ class _CropPageState extends State<CropPage> {
             _buildCropDetailItem('Soil Type', 'Loamy'),
             _buildCropDetailItem('Growing Season', '3-4 months'),
           ],
-        ),
+        )),
         actions: [
           TextButton(
             child: const Text('Close'),
@@ -1247,9 +1262,7 @@ class _CropPageState extends State<CropPage> {
           ElevatedButton(
             child: const Text('Switch to this crop'),
             onPressed: () {
-              setState(() {
-                _selectedCrop = cropName;
-              });
+              _selectCrop(cropName);
               Navigator.of(context).pop();
             },
           ),
@@ -1283,17 +1296,15 @@ class _CropPageState extends State<CropPage> {
     if (result == null || !mounted) return;
 
     final name = result['name'] as String;
-    setState(() {
-      final existing = _myCrops.indexWhere(
-          (c) => (c['name'] as String).toLowerCase() == name.toLowerCase());
-      if (existing >= 0) {
-        _myCrops[existing]['hectares'] = result['hectares'];
-        _selectedCrop = _myCrops[existing]['name'] as String;
-      } else {
-        _myCrops.add(result);
-        _selectedCrop = name;
-      }
-    });
+    final existing = _myCrops.indexWhere(
+        (c) => (c['name'] as String).toLowerCase() == name.toLowerCase());
+    if (existing >= 0) {
+      _myCrops[existing]['hectares'] = result['hectares'];
+    } else {
+      _myCrops.add(result);
+    }
+    AppStorage.saveCrops(_myCrops);
+    _selectCrop(existing >= 0 ? _myCrops[existing]['name'] as String : name);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$name added to your crops')),
     );
@@ -1400,13 +1411,18 @@ class _CropPageState extends State<CropPage> {
           ),
           const SizedBox(height: 20),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildStatColumn("Last Harvest", "3.8 tons", "+12% from prev"),
+              Expanded(
+                  child: _buildStatColumn(
+                      "Last Harvest", "3.8 tons", "+12% from prev")),
               Container(height: 50, width: 1, color: Colors.white12),
-              _buildStatColumn("Average Oil Content", "22%", "Good quality"),
+              Expanded(
+                  child: _buildStatColumn(
+                      "Avg. Oil Content", "22%", "Good quality")),
               Container(height: 50, width: 1, color: Colors.white12),
-              _buildStatColumn("Expected Yield", "4.2 tons", "+10% forecast"),
+              Expanded(
+                  child: _buildStatColumn(
+                      "Expected Yield", "4.2 tons", "+10% forecast")),
             ],
           ),
           const SizedBox(height: 20),
@@ -1437,6 +1453,7 @@ class _CropPageState extends State<CropPage> {
       children: [
         Text(
           title,
+          textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 12,
             color: Colors.white.withAlpha((0.7 * 255).round()),
@@ -1454,11 +1471,12 @@ class _CropPageState extends State<CropPage> {
         const SizedBox(height: 4),
         Text(
           subtitle,
+          textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 12,
             color: Colors.green.shade300,
           ),
-        ), // Add missing closing parenthesis for Text widget
+        ),
       ],
     );
   }
@@ -1500,52 +1518,6 @@ class _CropStatItem extends StatelessWidget {
       ],
     );
   }
-}
-
-class PieChartPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromLTWH(0, 0, size.width, size.height);
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2;
-
-    // Data
-    final data = [
-      {'label': 'Olive', 'value': 0.25, 'color': Colors.blue.shade800},
-      {'label': 'Mandarins', 'value': 0.40, 'color': Colors.blue.shade300},
-      {'label': 'Lemon', 'value': 0.15, 'color': Colors.blue.shade400},
-      {'label': 'Tomatoes', 'value': 0.20, 'color': Colors.blue.shade600},
-    ];
-
-    var startAngle = 0.0;
-
-    for (var item in data) {
-      final sweepAngle = (item['value'] as double) * 360 * (3.14159 / 180);
-      final paint = Paint()
-        ..color = item['color'] as Color
-        ..style = PaintingStyle.fill;
-
-      canvas.drawArc(
-        rect,
-        startAngle,
-        sweepAngle,
-        true,
-        paint,
-      );
-
-      startAngle += sweepAngle;
-    }
-
-    // Add center circle to make it a donut chart
-    final centerPaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.fill;
-
-    canvas.drawCircle(center, radius * 0.5, centerPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Dialog for adding a crop. Owns its controllers so they are disposed only
@@ -1590,7 +1562,8 @@ class _AddCropDialogState extends State<_AddCropDialog> {
     return AlertDialog(
       backgroundColor: Colors.grey.shade900,
       title: const Text('Add New Crop', style: TextStyle(color: Colors.white)),
-      content: Column(
+      content: SingleChildScrollView(
+          child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
@@ -1616,7 +1589,7 @@ class _AddCropDialogState extends State<_AddCropDialog> {
             onSubmitted: (_) => _submit(),
           ),
         ],
-      ),
+      )),
       actions: [
         TextButton(
           child: const Text('Cancel'),

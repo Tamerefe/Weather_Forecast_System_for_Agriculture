@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/app_storage.dart';
 import '../services/weather_service.dart';
 import '../widgets/app_header.dart';
 import 'package:logger/logger.dart';
@@ -167,6 +168,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       // Notifies every listening page (this one included),
                       // which then fetches the weather for the new city.
                       selectedCity.value = newValue;
+                      AppStorage.saveSelectedCity(newValue);
                     }
                   },
                 ),

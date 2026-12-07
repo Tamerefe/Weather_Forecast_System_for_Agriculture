@@ -1,5 +1,28 @@
 import 'package:flutter/material.dart';
 
+/// Demo notifications. The header badge shows how many there are.
+const List<({IconData icon, Color color, String title, String time})>
+    kNotifications = [
+  (
+    icon: Icons.info,
+    color: Colors.green,
+    title: 'Your irrigation schedule was updated.',
+    time: '2 hours ago',
+  ),
+  (
+    icon: Icons.warning,
+    color: Colors.orange,
+    title: 'Possible frost tomorrow night!',
+    time: '1 day ago',
+  ),
+  (
+    icon: Icons.cloud,
+    color: Colors.blue,
+    title: 'Rain forecasted for Thursday.',
+    time: '3 days ago',
+  ),
+];
+
 class NotificationPage extends StatelessWidget {
   const NotificationPage({super.key});
 
@@ -11,22 +34,13 @@ class NotificationPage extends StatelessWidget {
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
-        children: const [
-          ListTile(
-            leading: Icon(Icons.info, color: Colors.green),
-            title: Text('Your irrigation schedule was updated.'),
-            subtitle: Text('2 hours ago'),
-          ),
-          ListTile(
-            leading: Icon(Icons.warning, color: Colors.orange),
-            title: Text('Possible frost tomorrow night!'),
-            subtitle: Text('1 day ago'),
-          ),
-          ListTile(
-            leading: Icon(Icons.cloud, color: Colors.blue),
-            title: Text('Rain forecasted for Thursday.'),
-            subtitle: Text('3 days ago'),
-          ),
+        children: [
+          for (final n in kNotifications)
+            ListTile(
+              leading: Icon(n.icon, color: n.color),
+              title: Text(n.title),
+              subtitle: Text(n.time),
+            ),
         ],
       ),
     );

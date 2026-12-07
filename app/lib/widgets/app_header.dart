@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../pages/profile_page.dart';
+import '../app_config.dart';
 import '../services/notification_page.dart';
 import '../pages/farmer_community_page.dart'; // Add this import for the community page
 
@@ -21,13 +21,6 @@ class AppHeader extends StatelessWidget {
     }
   }
 
-  void _onProfileTap(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const ProfilePage()),
-    );
-  }
-
   void _onNotificationTap(BuildContext context) {
     Navigator.push(
       context,
@@ -45,6 +38,9 @@ class AppHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // On narrow phones the community button shows only its icon so the
+    // header fits without overflowing.
+    final showCommunityLabel = MediaQuery.sizeOf(context).width >= 400;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
       child: Row(
@@ -67,49 +63,60 @@ class AppHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _getGreeting(),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                ),
-              ),
-              const Text(
-                "Tamer Akipek",
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const Spacer(),
-          // Community button
-          GestureDetector(
-            onTap: () => _onCommunityTap(context),
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.green.shade700,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.people, color: Colors.white, size: 18),
-                  SizedBox(width: 4),
-                  Text(
-                    "Farmer community",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                    ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _getGreeting(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
                   ),
-                ],
+                ),
+                const Text(
+                  kUserName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Community button
+          Tooltip(
+            message: "Farmer community",
+            child: GestureDetector(
+              onTap: () => _onCommunityTap(context),
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.green.shade700,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.people, color: Colors.white, size: 18),
+                    if (showCommunityLabel) ...[
+                      const SizedBox(width: 4),
+                      const Text(
+                        "Farmer community",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -132,9 +139,9 @@ class AppHeader extends StatelessWidget {
                       minWidth: 16,
                       minHeight: 16,
                     ),
-                    child: const Text(
-                      '1',
-                      style: TextStyle(
+                    child: Text(
+                      '${kNotifications.length}',
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 10,
                       ),
