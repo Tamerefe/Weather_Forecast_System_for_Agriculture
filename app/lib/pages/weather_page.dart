@@ -1,8 +1,12 @@
-import 'package:flutter/material.dart';
+import '../i18n.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:table_calendar/table_calendar.dart';
+
 import '../widgets/app_header.dart';
 import '../services/app_storage.dart';
-import '../services/weather_service.dart';
+import '../widgets/current_weather.dart';
+import '../widgets/forecast_card.dart';
 
 class WeatherPage extends StatefulWidget {
   const WeatherPage({super.key});
@@ -14,82 +18,14 @@ class WeatherPage extends StatefulWidget {
 class _WeatherPageState extends State<WeatherPage> {
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
-  // Calendar events, persisted with AppStorage so they survive app restarts.
-  final Map<DateTime, List<Map<String, dynamic>>> _events =
-      AppStorage.loadEvents();
-  bool _isRefreshing = false;
-  late Future<WeatherData> _weatherFuture;
-  final WeatherService _weatherService = WeatherService();
-
-  @override
-  void initState() {
-    super.initState();
-    // Use the same city the user picked on the Dashboard.
-    _weatherFuture = _weatherService.getWeather(selectedCity.value);
-    selectedCity.addListener(_onCityChanged);
-  }
-
-  @override
-  void dispose() {
-    selectedCity.removeListener(_onCityChanged);
-    super.dispose();
-  }
-
-  void _onCityChanged() {
-    setState(() {
-      _weatherFuture = _weatherService.getWeather(selectedCity.value);
-    });
-  }
-
-  // Returns a Future so RefreshIndicator keeps its spinner until the request
-  // has actually finished.
-  Future<void> _refreshWeather() async {
-    if (_isRefreshing || !mounted) return;
-
-    final future =
-        _weatherService.getWeather(selectedCity.value, forceRefresh: true);
-    setState(() {
-      _isRefreshing = true;
-      _weatherFuture = future;
-    });
-
-    try {
-      await future;
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isRefreshing = false;
-        });
-      }
-    }
-  }
+  CalendarFormat _format = CalendarFormat.month;
+  PageController? _calendarPages;
 
   Future<void> _addEvent(BuildContext context) async {
-    if (_selectedDay == null) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Please select a day first")),
-        );
-      }
-      return;
-    }
-
+    final day = _selectedDay ?? _focusedDay;
     final result = await _showEventDialog(context);
-    if (result != null && mounted) {
-      setState(() {
-        final normalizedDay = DateTime.utc(
-          _selectedDay!.year,
-          _selectedDay!.month,
-          _selectedDay!.day,
-        );
-
-        if (_events.containsKey(normalizedDay)) {
-          _events[normalizedDay]!.add(result);
-        } else {
-          _events[normalizedDay] = [result];
-        }
-      });
-      AppStorage.saveEvents(_events);
+    if (result != null && context.mounted) {
+      await AppStorage.perform(context, () => AppStorage.addEvent(day, result));
     }
   }
 
@@ -101,28 +37,6 @@ class _WeatherPageState extends State<WeatherPage> {
     );
   }
 
-  List<Map<String, dynamic>> _getEventsForDay(DateTime day) {
-    final normalizedDay = DateTime.utc(day.year, day.month, day.day);
-    return _events[normalizedDay] ?? [];
-  }
-
-  void _deleteEvent(DateTime day, Map<String, dynamic> eventToDelete) {
-    setState(() {
-      final normalizedDay = DateTime.utc(day.year, day.month, day.day);
-      if (_events.containsKey(normalizedDay)) {
-        // Remove only this exact event, not every event that happens to
-        // share its title and time.
-        _events[normalizedDay]!
-            .removeWhere((event) => identical(event, eventToDelete));
-
-        if (_events[normalizedDay]!.isEmpty) {
-          _events.remove(normalizedDay);
-        }
-      }
-    });
-    AppStorage.saveEvents(_events);
-  }
-
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -131,20 +45,19 @@ class _WeatherPageState extends State<WeatherPage> {
           const AppHeader(),
           Expanded(
             child: RefreshIndicator(
-              onRefresh: _refreshWeather,
+              onRefresh: WeatherScope.of(context).refresh,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
                   children: [
-                    _buildCalendarSection(),
+                    const CurrentWeather(),
+                    const ForecastCard(),
                     const SizedBox(height: 16),
-                    _buildWeeklyWeatherForecast(context),
-                    const SizedBox(height: 16),
-                    _buildComparisonByDay(context),
-                    const SizedBox(height: 16),
-                    _buildCurrentWeatherWithFuture(),
-                    const SizedBox(height: 16),
+                    ValueListenableBuilder<int>(
+                      valueListenable: AppStorage.changed,
+                      builder: (_, revision, child) => _buildCalendarSection(),
+                    ),
                   ],
                 ),
               ),
@@ -155,144 +68,10 @@ class _WeatherPageState extends State<WeatherPage> {
     );
   }
 
-  Widget _buildCurrentWeatherWithFuture() {
-    return FutureBuilder<WeatherData>(
-      future: _weatherFuture,
-      builder: (context, snapshot) {
-        return Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF1E3C72), Color(0xFF2A5298)],
-            ),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      "Current Weather at Your Farm (${selectedCity.value})",
-                      style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white),
-                    ),
-                  ),
-                  if (_isRefreshing ||
-                      snapshot.connectionState == ConnectionState.waiting)
-                    const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              if (snapshot.hasData && snapshot.data!.success)
-                _buildWeatherContent(snapshot.data!)
-              else if (snapshot.hasData)
-                _buildErrorContent(snapshot.data!.error)
-              else if (snapshot.hasError)
-                _buildErrorContent(null)
-              else
-                _buildLoadingContent(),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: _isRefreshing ? null : _refreshWeather,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Colors.blue.shade800,
-                  minimumSize: const Size(double.infinity, 45),
-                ),
-                child: _isRefreshing
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text("Refresh Weather"),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildWeatherContent(WeatherData weatherData) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceAround,
-      children: [
-        Column(
-          children: [
-            const Icon(Icons.wb_sunny, color: Colors.yellow, size: 50),
-            const SizedBox(height: 8),
-            Text(
-              weatherData.temperatureText,
-              style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white),
-            ),
-            Text(
-              "Current",
-              style: TextStyle(fontSize: 16, color: Colors.blue.shade100),
-            ),
-          ],
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildWeatherDetail(
-                Icons.water_drop, "Humidity: ${weatherData.humidityText}"),
-            const SizedBox(height: 8),
-            _buildWeatherDetail(Icons.air, "Wind: ${weatherData.windText}"),
-            const SizedBox(height: 8),
-            _buildWeatherDetail(Icons.thermostat, "Real-time data"),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildErrorContent(String? message) {
-    return Center(
-      child: Column(
-        children: [
-          const Icon(Icons.error_outline, color: Colors.white, size: 50),
-          const SizedBox(height: 8),
-          Text(message ?? "Error loading weather data",
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 16)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLoadingContent() {
-    return const Center(
-      child: Column(
-        children: [
-          CircularProgressIndicator(color: Colors.white),
-          SizedBox(height: 16),
-          Text("Loading weather data...",
-              style: TextStyle(color: Colors.white, fontSize: 16)),
-        ],
-      ),
-    );
-  }
-
   Widget _buildCalendarSection() {
+    final events = AppStorage.loadEvents();
+    final today = DateTime.now();
+    final day = AppStorage.dayKey(_selectedDay ?? _focusedDay);
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -309,23 +88,75 @@ class _WeatherPageState extends State<WeatherPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
-                child: Text("Harvest & Farm Calendar",
-                    style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Expanded(
+                child: Text(
+                  context.tr("Harvest & Farm Calendar"),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
               ),
               const SizedBox(width: 8),
               ElevatedButton(
                 onPressed: () => _addEvent(context),
-                child: const Text("Add Event"),
+                child: Text(context.tr("Add Event")),
               ),
             ],
           ),
           const SizedBox(height: 12),
+          Row(
+            children: [
+              IconButton(
+                tooltip: MaterialLocalizations.of(context).previousPageTooltip,
+                icon: const Icon(Icons.chevron_left),
+                onPressed: () => _calendarPages?.previousPage(
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOut,
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  MaterialLocalizations.of(context)
+                      .formatMonthYear(_focusedDay),
+                ),
+              ),
+              TextButton(
+                onPressed: () => setState(() {
+                  _format = switch (_format) {
+                    CalendarFormat.month => CalendarFormat.twoWeeks,
+                    CalendarFormat.twoWeeks => CalendarFormat.week,
+                    CalendarFormat.week => CalendarFormat.month,
+                  };
+                }),
+                child: Text(
+                  context.tr(switch (_format) {
+                    CalendarFormat.month => '2 weeks',
+                    CalendarFormat.twoWeeks => 'Week',
+                    CalendarFormat.week => 'Month',
+                  }),
+                ),
+              ),
+              IconButton(
+                tooltip: MaterialLocalizations.of(context).nextPageTooltip,
+                icon: const Icon(Icons.chevron_right),
+                onPressed: () => _calendarPages?.nextPage(
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOut,
+                ),
+              ),
+            ],
+          ),
           TableCalendar(
-            firstDay: DateTime.utc(2020, 1, 1),
-            lastDay: DateTime.utc(2030, 12, 31),
+            headerVisible: false,
+            onCalendarCreated: (controller) => _calendarPages = controller,
+            locale: Localizations.localeOf(context).languageCode,
+            firstDay: DateTime.utc(today.year - 100, 1, 1),
+            lastDay: DateTime.utc(today.year + 100, 12, 31),
             focusedDay: _focusedDay,
+            calendarFormat: _format,
+            onPageChanged: (day) => setState(() {
+              _focusedDay = day;
+              _selectedDay = null;
+            }),
+            onFormatChanged: (format) => setState(() => _format = format),
             selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
             onDaySelected: (selectedDay, focusedDay) {
               setState(() {
@@ -343,32 +174,39 @@ class _WeatherPageState extends State<WeatherPage> {
                 shape: BoxShape.circle,
               ),
             ),
-            eventLoader: (day) => _getEventsForDay(day),
+            eventLoader: (day) => events[AppStorage.dayKey(day)] ?? [],
           ),
           const SizedBox(height: 10),
-          ..._getEventsForDay(_selectedDay ?? _focusedDay).map(
+          ...(events[day] ?? []).map(
             (event) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 6.0),
               child: Card(
                 elevation: 2,
                 child: ListTile(
                   leading: _getCategoryIcon(event['category']),
-                  title: Text(event['title'],
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  title: Text(
+                    event['title'],
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text("${event['category']} at ${event['time']}"),
+                      Text(
+                        "${context.tr(event['category'])} · ${AppStorage.eventTime(context, event)}",
+                      ),
                       if (event['notes'].isNotEmpty)
-                        Text(event['notes'],
-                            style:
-                                const TextStyle(fontStyle: FontStyle.italic)),
+                        Text(
+                          event['notes'],
+                          style: const TextStyle(fontStyle: FontStyle.italic),
+                        ),
                     ],
                   ),
                   trailing: IconButton(
                     icon: const Icon(Icons.delete, color: Colors.red),
-                    onPressed: () =>
-                        _deleteEvent(_selectedDay ?? _focusedDay, event),
+                    onPressed: () => AppStorage.perform(
+                      context,
+                      () => AppStorage.deleteEvent(day, event),
+                    ),
                   ),
                   isThreeLine: event['notes'].isNotEmpty,
                 ),
@@ -419,259 +257,6 @@ class _WeatherPageState extends State<WeatherPage> {
       child: Icon(iconData, color: iconColor),
     );
   }
-
-  Widget _buildWeeklyWeatherForecast(BuildContext context) {
-    final days = [
-      {
-        'day': 'Saturday',
-        'high': '21°',
-        'low': '11°',
-        'condition': 'Increasing clouds'
-      },
-      {
-        'day': 'Sunday',
-        'high': '20°',
-        'low': '9°',
-        'condition': 'Mostly cloudy'
-      },
-      {
-        'day': 'Monday',
-        'high': '17°',
-        'low': '8°',
-        'condition': 'Scattered showers'
-      },
-      {
-        'day': 'Tuesday',
-        'high': '19°',
-        'low': '10°',
-        'condition': 'Hazy sunshine'
-      },
-      {'day': 'Wednesday', 'high': '19°', 'low': '9°', 'condition': 'Windy'},
-      {
-        'day': 'Thursday',
-        'high': '14°',
-        'low': '8°',
-        'condition': 'Light Rain'
-      },
-      {'day': 'Friday', 'high': '15°', 'low': '9°', 'condition': 'Cloudy'},
-    ];
-
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFF8008), Color(0xFFFFC837)],
-        ),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text("Weekly Weather Forecast for",
-              style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white)),
-          const Text("Agricultural Activities",
-              style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white)),
-          const SizedBox(height: 12),
-          Container(
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
-            child: Column(
-              children: days.map((day) {
-                IconData weatherIcon;
-                final condition = day['condition']!.toLowerCase();
-                if (condition.contains('cloud')) {
-                  weatherIcon = Icons.cloud;
-                } else if (condition.contains('rain') ||
-                    condition.contains('shower')) {
-                  weatherIcon = Icons.grain;
-                } else if (condition.contains('wind')) {
-                  weatherIcon = Icons.air;
-                } else if (condition.contains('sun')) {
-                  weatherIcon = Icons.wb_sunny;
-                } else {
-                  weatherIcon = Icons.cloud_queue;
-                }
-
-                return Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 100,
-                        child: Text(day['day']!,
-                            style: const TextStyle(
-                                fontSize: 14, color: Colors.white)),
-                      ),
-                      SizedBox(
-                        width: 70,
-                        child: Text("${day['high']} ${day['low']}",
-                            style: const TextStyle(
-                                fontSize: 14, color: Colors.white)),
-                      ),
-                      Icon(weatherIcon, color: Colors.white, size: 20),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(day['condition']!,
-                            style: const TextStyle(
-                                fontSize: 14, color: Colors.white)),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildComparisonByDay(BuildContext context) {
-    final weatherData = [
-      {
-        'day': 'Yesterday',
-        'temp': '22°C',
-        'condition': 'Mostly Sunny',
-        'humidity': '68%',
-        'precipitation': '0mm',
-        'icon': Icons.wb_sunny
-      },
-      {
-        'day': 'Today',
-        'temp': '16°C',
-        'condition': 'Scattered Showers',
-        'humidity': '85%',
-        'precipitation': '12mm',
-        'icon': Icons.grain
-      },
-      {
-        'day': 'Tomorrow',
-        'temp': '19°C',
-        'condition': 'Partly Cloudy',
-        'humidity': '72%',
-        'precipitation': '2mm',
-        'icon': Icons.cloud
-      },
-    ];
-
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Weather Comparison',
-              style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white)),
-          const SizedBox(height: 16),
-          Row(
-            children: weatherData.map((data) {
-              return Expanded(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: data['day'] == 'Today'
-                        ? const Color.fromRGBO(76, 175, 80, 0.8)
-                        : const Color.fromRGBO(255, 255, 255, 0.4),
-                    borderRadius: BorderRadius.circular(12),
-                    border: data['day'] == 'Today'
-                        ? Border.all(color: Colors.lightGreenAccent, width: 2)
-                        : null,
-                  ),
-                  child: Column(
-                    children: [
-                      Text(data['day']!.toString(),
-                          style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: data['day'] == 'Today'
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              color: Colors.black)),
-                      const SizedBox(height: 8),
-                      _buildWeatherDisplay(data),
-                      const SizedBox(height: 12),
-                      _buildWeatherDetailRow(
-                          'Humidity', data['humidity']!.toString()),
-                      const SizedBox(height: 6),
-                      _buildWeatherDetailRow(
-                          'Rain', data['precipitation']!.toString()),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWeatherDisplay(Map<String, Object> data) {
-    final isToday = data['day'] == 'Today';
-    return Column(
-      children: [
-        Icon(
-          data['icon'] as IconData,
-          size: 36,
-          color: isToday ? Colors.lightGreenAccent : Colors.black54,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          data['temp']!.toString(),
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: isToday ? Colors.lightGreenAccent : Colors.black,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          data['condition']!.toString(),
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 14, color: Colors.black87),
-        ),
-      ],
-    );
-  }
-
-  // Label above value: the comparison cards are too narrow on small phones to
-  // fit both on one line.
-  Widget _buildWeatherDetailRow(String label, String value) {
-    return Column(
-      children: [
-        Text(label,
-            style: const TextStyle(fontSize: 12, color: Colors.black54)),
-        Text(value,
-            style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87)),
-      ],
-    );
-  }
-
-  Widget _buildWeatherDetail(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, color: Colors.white, size: 16),
-        const SizedBox(width: 8),
-        Text(text, style: const TextStyle(fontSize: 16, color: Colors.white)),
-      ],
-    );
-  }
 }
 
 /// Dialog for adding a farm event. It owns its TextEditingControllers and
@@ -700,7 +285,7 @@ class _AddEventDialogState extends State<_AddEventDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text("Add Farm Event"),
+      title: Text(context.tr("Add Farm Event")),
       content: SingleChildScrollView(
         child: SizedBox(
           width: MediaQuery.of(context).size.width * 0.8,
@@ -709,29 +294,32 @@ class _AddEventDialogState extends State<_AddEventDialog> {
             children: [
               TextField(
                 controller: titleController,
-                decoration: const InputDecoration(
-                  labelText: "Event Title",
-                  hintText: "Enter event title",
+                decoration: InputDecoration(
+                  labelText: context.tr("Event Title"),
+                  hintText: context.tr("Enter event title"),
                 ),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: selectedCategory,
-                decoration: const InputDecoration(labelText: "Category"),
-                items: [
-                  'Harvest',
-                  'Planting',
-                  'Pruning',
-                  'Fertilizing',
-                  'Irrigation',
-                  'Pest Control',
-                  'Other'
-                ]
-                    .map((category) => DropdownMenuItem(
-                          value: category,
-                          child: Text(category),
-                        ))
-                    .toList(),
+                decoration: InputDecoration(labelText: context.tr("Category")),
+                items:
+                    [
+                          'Harvest',
+                          'Planting',
+                          'Pruning',
+                          'Fertilizing',
+                          'Irrigation',
+                          'Pest Control',
+                          'Other',
+                        ]
+                        .map(
+                          (category) => DropdownMenuItem(
+                            value: category,
+                            child: Text(context.tr(category)),
+                          ),
+                        )
+                        .toList(),
                 onChanged: (value) {
                   if (value != null) {
                     setState(() {
@@ -742,7 +330,7 @@ class _AddEventDialogState extends State<_AddEventDialog> {
               ),
               const SizedBox(height: 12),
               ListTile(
-                title: const Text("Time"),
+                title: Text(context.tr("Time")),
                 subtitle: Text(selectedTime.format(context)),
                 trailing: const Icon(Icons.access_time),
                 onTap: () async {
@@ -760,9 +348,9 @@ class _AddEventDialogState extends State<_AddEventDialog> {
               const SizedBox(height: 12),
               TextField(
                 controller: notesController,
-                decoration: const InputDecoration(
-                  labelText: "Notes",
-                  hintText: "Add additional details",
+                decoration: InputDecoration(
+                  labelText: context.tr("Notes"),
+                  hintText: context.tr("Add additional details"),
                 ),
                 maxLines: 3,
               ),
@@ -773,7 +361,7 @@ class _AddEventDialogState extends State<_AddEventDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text("Cancel"),
+          child: Text(context.tr("Cancel")),
         ),
         ElevatedButton(
           onPressed: () {
@@ -782,16 +370,18 @@ class _AddEventDialogState extends State<_AddEventDialog> {
               Navigator.pop(context, {
                 'title': title,
                 'category': selectedCategory,
-                'time': selectedTime.format(context),
+                'minutes': selectedTime.hour * 60 + selectedTime.minute,
                 'notes': notesController.text.trim(),
               });
             } else {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Please enter an event title")),
+                SnackBar(
+                  content: Text(context.tr("Please enter an event title")),
+                ),
               );
             }
           },
-          child: const Text("Save"),
+          child: Text(context.tr("Save")),
         ),
       ],
     );

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,8 +31,9 @@ Future<void> addEvent(WidgetTester tester, String title) async {
 }
 
 Future<void> selectToday(WidgetTester tester) async {
-  await tester
-      .tap(find.text(DateTime.now().day.toString()).hitTestable().first);
+  await tester.tap(
+    find.text(DateTime.now().day.toString()).hitTestable().first,
+  );
   await tester.pumpAndSettle();
 }
 
@@ -43,8 +44,7 @@ void main() {
     selectedCity.value = 'Izmir';
   });
 
-  testWidgets(
-      'starts on the dashboard and shows a clear error without an '
+  testWidgets('starts on the dashboard and shows a clear error without an '
       'API key', (tester) async {
     await pumpApp(tester);
 
@@ -52,8 +52,9 @@ void main() {
     expect(find.text('API key is not configured'), findsOneWidget);
   });
 
-  testWidgets('the Weather page follows the city picked on the Dashboard',
-      (tester) async {
+  testWidgets('the Weather page follows the city picked on the Dashboard', (
+    tester,
+  ) async {
     await pumpApp(tester);
 
     await tester.tap(find.text('Izmir').first);
@@ -66,8 +67,9 @@ void main() {
     expect(AppStorage.loadSelectedCity(), 'Ankara');
   });
 
-  testWidgets('calendar events survive tab switches and are saved',
-      (tester) async {
+  testWidgets('calendar events survive tab switches and are saved', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await openTab(tester, 'Weather');
     await selectToday(tester);
@@ -77,8 +79,10 @@ void main() {
     await openTab(tester, 'Weather');
 
     expect(find.text('Harvest olives').hitTestable(), findsOneWidget);
-    expect(AppStorage.loadEvents().values.single.single['title'],
-        'Harvest olives');
+    expect(
+      AppStorage.loadEvents().values.single.single['title'],
+      'Harvest olives',
+    );
   });
 
   testWidgets('deleting an event removes only that event', (tester) async {
@@ -95,8 +99,9 @@ void main() {
     expect(find.text('Irrigate'), findsOneWidget);
   });
 
-  testWidgets('Add New Crop validates input and selects the new crop',
-      (tester) async {
+  testWidgets('Add New Crop validates input and selects the new crop', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await openTab(tester, 'Crop');
 
@@ -124,7 +129,10 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: ProfilePage()));
     await tester.pumpAndSettle();
 
-    final toggle = find.byType(Switch);
+    final toggle = find.descendant(
+      of: find.widgetWithText(SwitchListTile, 'In-app calendar reminders'),
+      matching: find.byType(Switch),
+    );
     expect(tester.widget<Switch>(toggle).value, isTrue);
 
     await tester.tap(toggle);

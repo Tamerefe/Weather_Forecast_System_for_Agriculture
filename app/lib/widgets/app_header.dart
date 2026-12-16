@@ -1,7 +1,10 @@
-import 'package:flutter/material.dart';
-import '../app_config.dart';
+import '../i18n.dart';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../services/app_storage.dart';
 import '../services/notification_page.dart';
-import '../pages/farmer_community_page.dart'; // Add this import for the community page
+import '../pages/farmer_community_page.dart';
 
 class AppHeader extends StatelessWidget {
   const AppHeader({super.key});
@@ -56,6 +59,7 @@ class AppHeader extends StatelessWidget {
             child: Center(
               child: Image.asset(
                 'assets/logo.png',
+                cacheWidth: 96,
                 width: 32,
                 height: 32,
                 fit: BoxFit.contain,
@@ -68,22 +72,22 @@ class AppHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _getGreeting(),
+                  context.tr(_getGreeting()),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                  ),
+                  style: const TextStyle(color: Colors.white, fontSize: 16),
                 ),
-                const Text(
-                  kUserName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                ValueListenableBuilder<int>(
+                  valueListenable: AppStorage.changed,
+                  builder: (context, _, child) => Text(
+                    AppStorage.profileName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
@@ -92,7 +96,7 @@ class AppHeader extends StatelessWidget {
           const SizedBox(width: 8),
           // Community button
           Tooltip(
-            message: "Farmer community",
+            message: context.tr("Farm notes"),
             child: GestureDetector(
               onTap: () => _onCommunityTap(context),
               child: Container(
@@ -107,12 +111,9 @@ class AppHeader extends StatelessWidget {
                     const Icon(Icons.people, color: Colors.white, size: 18),
                     if (showCommunityLabel) ...[
                       const SizedBox(width: 4),
-                      const Text(
-                        "Farmer community",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                        ),
+                      Text(
+                        context.tr("Farm notes"),
+                        style: TextStyle(color: Colors.white, fontSize: 12),
                       ),
                     ],
                   ],
@@ -122,35 +123,10 @@ class AppHeader extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           // Notification icon
-          GestureDetector(
-            onTap: () => _onNotificationTap(context),
-            child: Stack(
-              children: [
-                const Icon(Icons.notifications, color: Colors.green, size: 30),
-                Positioned(
-                  right: 0,
-                  child: Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: const BoxDecoration(
-                      color: Colors.red,
-                      shape: BoxShape.circle,
-                    ),
-                    constraints: const BoxConstraints(
-                      minWidth: 16,
-                      minHeight: 16,
-                    ),
-                    child: Text(
-                      '${kNotifications.length}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          IconButton(
+            tooltip: context.tr('Calendar reminders'),
+            icon: const Icon(Icons.notifications),
+            onPressed: () => _onNotificationTap(context),
           ),
         ],
       ),

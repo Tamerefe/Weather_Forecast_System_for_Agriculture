@@ -1,0 +1,35 @@
+name: Verify farm weather
+on: [push, pull_request]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --fatal-infos
+      - run: flutter test
+      - run: python3 -m unittest discover -s ../server -v
+      - run: flutter build web --release --dart-define=WEATHER_PROXY_URL=/api
+      - run: flutter build apk --release
+      - name: Check release network permission
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import xml.etree.ElementTree as ET
+          manifests = list(pathlib.Path('build/app/intermediates').glob('merged_manifest/release/*/AndroidManifest.xml'))
+          assert manifests, 'Missing merged release manifest'
+          for manifest in manifests:
+              permissions = ET.parse(manifest).findall('uses-permission')
+              assert any(p.get('{http://schemas.android.com/apk/res/android}name') == 'android.permission.INTERNET' for p in permissions)
+          PY

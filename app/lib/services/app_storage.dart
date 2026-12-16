@@ -1,96 +1,310 @@
+import '../i18n.dart';
+
 import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:logger/logger.dart';
 
-final _logger = Logger();
-
-/// Small wrapper around SharedPreferences that persists the user's data
-/// (calendar events, crops, settings, selected city) between app launches.
-///
-/// [init] must be awaited once before the app starts (see main.dart).
 class AppStorage {
   AppStorage._();
+  static late SharedPreferences _prefs;
+  static bool _ready = false;
 
-  static SharedPreferences? _prefs;
-
-  static const _kSelectedCity = 'selected_city';
-  static const _kEvents = 'calendar_events';
-  static const _kCrops = 'my_crops';
-  static const _kSelectedCrop = 'selected_crop';
-  static const _kNotifications = 'notifications_enabled';
+  /// False until [init] has run (e.g. in plain unit tests).
+  static bool get ready => _ready;
+  static final changed = ValueNotifier<int>(0);
+  static Future<void>? _pending;
+  static final Map<String, Object?> _values = {};
 
   static Future<void> init() async {
+    final pending = _pending;
+    if (pending != null) await pending;
     _prefs = await SharedPreferences.getInstance();
-  }
-
-  // ---- Selected city ----
-
-  static String? loadSelectedCity() => _prefs?.getString(_kSelectedCity);
-
-  static Future<void> saveSelectedCity(String city) async =>
-      _prefs?.setString(_kSelectedCity, city);
-
-  // ---- Calendar events ----
-
-  /// Events keyed by UTC date (year, month, day).
-  static Map<DateTime, List<Map<String, dynamic>>> loadEvents() {
-    final raw = _prefs?.getString(_kEvents);
-    if (raw == null) return {};
-    try {
-      final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      return decoded.map((date, events) => MapEntry(
-            DateTime.parse('${date}T00:00:00Z'),
-            (events as List)
-                .map((e) => Map<String, dynamic>.from(e as Map))
-                .toList(),
-          ));
-    } catch (e) {
-      _logger.e('Could not read saved events: $e');
-      return {};
+    await _prefs.reload();
+    _ready = true;
+    _values.clear();
+    for (final key in _prefs.getKeys()) {
+      _values[key] = _prefs.get(key);
     }
   }
 
-  static Future<void> saveEvents(
-      Map<DateTime, List<Map<String, dynamic>>> events) async {
-    final encoded = events.map((date, list) => MapEntry(_dateKey(date), list));
-    await _prefs?.setString(_kEvents, jsonEncode(encoded));
+  static Future<void> perform(
+    BuildContext context,
+    Future<void> Function() action,
+  ) async {
+    try {
+      await action();
+    } catch (error) {
+      debugPrint('Local storage write failed (${error.runtimeType})');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.tr(
+                'Could not save changes on this device. Please try again.',
+              ),
+            ),
+          ),
+        );
+      }
+    }
   }
 
-  static String _dateKey(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
-      '${d.month.toString().padLeft(2, '0')}-'
-      '${d.day.toString().padLeft(2, '0')}';
+  static Future<void> _edit(
+    String key,
+    Object Function() update, {
+    bool notify = true,
+  }) {
+    Future<void> commit() async {
+      final value = update();
+      final saved = value is bool
+          ? await _prefs.setBool(key, value)
+          : await _prefs.setString(key, value as String);
+      if (!saved) throw StateError('Storage rejected write');
+      _values[key] = value;
+      if (notify) changed.value++;
+    }
 
-  // ---- Crops ----
+    final previous = _pending;
+    final next = previous == null ? commit() : previous.then((_) => commit());
+    final tail = next.catchError((Object _) {});
+    _pending = tail;
+    tail.then((_) {
+      if (identical(_pending, tail)) _pending = null;
+    });
+    return next;
+  }
 
-  static List<Map<String, dynamic>>? loadCrops() {
-    final raw = _prefs?.getString(_kCrops);
+  static String? _string(String key) =>
+      _values[key] is String ? _values[key] as String : null;
+  static dynamic _json(String key) {
+    final raw = _string(key);
     if (raw == null) return null;
     try {
-      return (jsonDecode(raw) as List)
-          .map((e) => <String, dynamic>{
-                'name': e['name'] as String,
-                'hectares': (e['hectares'] as num).toDouble(),
-              })
-          .toList();
-    } catch (e) {
-      _logger.e('Could not read saved crops: $e');
+      return jsonDecode(raw);
+    } on FormatException {
       return null;
     }
   }
 
-  static Future<void> saveCrops(List<Map<String, dynamic>> crops) async =>
-      _prefs?.setString(_kCrops, jsonEncode(crops));
+  static String? loadSelectedCity() => _string('selected_city');
 
-  static String? loadSelectedCrop() => _prefs?.getString(_kSelectedCrop);
+  /// Name of the crop shown on Crop and used for advice and frost alerts.
+  static String? get activeCropName {
+    final names = [for (final crop in farmCrops) crop['name'] as String];
+    final saved = loadSelectedCrop();
+    return saved != null && saved.isNotEmpty ? saved : names.firstOrNull;
+  }
 
-  static Future<void> saveSelectedCrop(String crop) async =>
-      _prefs?.setString(_kSelectedCrop, crop);
+  static const _offlineKey = 'offline_weather';
+  static const _offlineLimit = 12;
 
-  // ---- Settings ----
+  /// Saves the last good weather response so it can be shown offline.
+  /// Keeps the most recent [_offlineLimit] locations and endpoints.
+  static Future<void> saveOfflineCopy(String key, String body) {
+    if (!_ready) return Future.value();
+    return _edit(_offlineKey, () {
+      final data = _json(_offlineKey);
+      final copies = <String, dynamic>{
+        if (data is Map)
+          for (final e in data.entries)
+            if (e.key != key && e.value is Map) e.key as String: e.value,
+      };
+      copies[key] = {
+        'at': DateTime.now().toUtc().toIso8601String(),
+        'body': body,
+      };
+      final keys = copies.keys.toList()
+        ..sort((a, b) => '${copies[a]['at']}'.compareTo('${copies[b]['at']}'));
+      if (keys.length > _offlineLimit) {
+        keys.take(keys.length - _offlineLimit).forEach(copies.remove);
+      }
+      return jsonEncode(copies);
+    }, notify: false);
+  }
 
+  static ({String body, DateTime savedAt})? loadOfflineCopy(String key) {
+    if (!_ready) return null;
+    final data = _json(_offlineKey);
+    final entry = data is Map ? data[key] : null;
+    if (entry is! Map || entry['body'] is! String) return null;
+    final at = DateTime.tryParse('${entry['at']}');
+    if (at == null) return null;
+    return (body: entry['body'] as String, savedAt: at.toUtc());
+  }
+
+  static bool get frostAlertsEnabled => _values['frost_alerts'] == true;
+  static Future<void> saveFrostAlertsEnabled(bool value) =>
+      _edit('frost_alerts', () => value);
+
+  /// `place|date` of the last frost notification, to avoid repeats.
+  static String? get lastFrostAlert => _string('last_frost_alert');
+  static Future<void> saveLastFrostAlert(String value) =>
+      _edit('last_frost_alert', () => value, notify: false);
+  static Future<void> saveSelectedCity(String city) =>
+      _edit('selected_city', () => city);
   static bool loadNotificationsEnabled() =>
-      _prefs?.getBool(_kNotifications) ?? true;
+      _values['notifications_enabled'] != false;
+  static Future<void> saveNotificationsEnabled(bool value) =>
+      _edit('notifications_enabled', () => value);
+  static String get language => _string('language') == 'tr' ? 'tr' : 'en';
+  static Future<void> saveLanguage(String value) =>
+      _edit('language', () => value);
+  static String get profileName => _string('profile_name') ?? 'Farmer';
+  static Future<void> saveName(String value) =>
+      _edit('profile_name', () => value.trim());
 
-  static Future<void> saveNotificationsEnabled(bool value) async =>
-      _prefs?.setBool(_kNotifications, value);
+  static DateTime dayKey(DateTime day) =>
+      DateTime.utc(day.year, day.month, day.day);
+  static bool _validMinutes(dynamic minutes) =>
+      minutes is int && minutes >= 0 && minutes < 1440;
+
+  static String eventTime(BuildContext context, Map<String, dynamic> event) {
+    final minutes = event['minutes'];
+    if (_validMinutes(minutes)) {
+      return TimeOfDay(
+        hour: minutes ~/ 60,
+        minute: minutes % 60,
+      ).format(context);
+    }
+    return event['time'] as String;
+  }
+
+  static Map<DateTime, List<Map<String, dynamic>>> loadEvents() {
+    final result = <DateTime, List<Map<String, dynamic>>>{};
+    final data = _json('calendar_events');
+    if (data is! Map) return result;
+    for (final entry in data.entries) {
+      final date = DateTime.tryParse('${entry.key}T00:00:00Z');
+      if (date == null ||
+          date.toIso8601String().split('T').first != entry.key ||
+          entry.value is! List) {
+        continue;
+      }
+      final rows = <Map<String, dynamic>>[];
+      for (final e in entry.value) {
+        if (e is! Map ||
+            e['title'] is! String ||
+            e['category'] is! String ||
+            (!_validMinutes(e['minutes']) && e['time'] is! String)) {
+          continue;
+        }
+        rows.add({
+          ...Map<String, dynamic>.from(e),
+          'notes': e['notes'] is String ? e['notes'] : '',
+        });
+      }
+      if (rows.isNotEmpty) result[date] = rows;
+    }
+    return result;
+  }
+
+  static String _encodeEvents(
+    Map<DateTime, List<Map<String, dynamic>>> events,
+  ) => jsonEncode(
+    events.map(
+      (date, rows) => MapEntry(date.toIso8601String().split('T').first, rows),
+    ),
+  );
+  static Future<void> saveEvents(
+    Map<DateTime, List<Map<String, dynamic>>> events,
+  ) => _edit('calendar_events', () => _encodeEvents(events));
+  static Future<void> addEvent(DateTime date, Map<String, dynamic> event) =>
+      _edit('calendar_events', () {
+        final events = loadEvents();
+        (events[dayKey(date)] ??= []).add({
+          ...event,
+          'id': DateTime.now().microsecondsSinceEpoch.toString(),
+        });
+        return _encodeEvents(events);
+      });
+  static Future<void> deleteEvent(DateTime date, Map<String, dynamic> event) =>
+      _edit('calendar_events', () {
+        final events = loadEvents();
+        final rows = events[dayKey(date)];
+        if (rows != null) {
+          final index = rows.indexWhere(
+            (row) => jsonEncode(row) == jsonEncode(event),
+          );
+          if (index >= 0) rows.removeAt(index);
+          if (rows.isEmpty) events.remove(dayKey(date));
+        }
+        return _encodeEvents(events);
+      });
+
+  static List<Map<String, dynamic>>? loadCrops() {
+    final state = _json('crop_state');
+    final rows = state is Map ? state['crops'] : _json('my_crops');
+    if (rows is! List) return null;
+    return [
+      for (final e in rows)
+        if (e is Map &&
+            e['name'] is String &&
+            e['name'].trim().isNotEmpty &&
+            e['hectares'] is num &&
+            e['hectares'].isFinite &&
+            e['hectares'] > 0)
+          {'name': e['name'], 'hectares': (e['hectares'] as num).toDouble()},
+    ];
+  }
+
+  static List<Map<String, dynamic>> get farmCrops =>
+      loadCrops() ??
+      [
+        {'name': 'Olive', 'hectares': 12.0},
+      ];
+  static String? loadSelectedCrop() {
+    final state = _json('crop_state');
+    return state is Map && state['active'] is String
+        ? state['active']
+        : _string('selected_crop');
+  }
+
+  static Future<void> saveCrops(List<Map<String, dynamic>> rows) => _edit(
+    'crop_state',
+    () => jsonEncode({'crops': rows, 'active': loadSelectedCrop()}),
+  );
+  static Future<void> saveSelectedCrop(String name) => _edit(
+    'crop_state',
+    () => jsonEncode({'crops': farmCrops, 'active': name}),
+  );
+  static Future<void> upsertCrop(String name, double area) =>
+      _edit('crop_state', () {
+        if (!area.isFinite || area <= 0 || name.trim().isEmpty) {
+          throw ArgumentError('Invalid crop');
+        }
+        final rows = farmCrops;
+        final idx = rows.indexWhere(
+          (r) => (r['name'] as String).toLowerCase() == name.toLowerCase(),
+        );
+        if (idx < 0) {
+          rows.add({'name': name, 'hectares': area});
+        } else {
+          rows[idx]['hectares'] = area;
+        }
+        return jsonEncode({
+          'crops': rows,
+          'active': idx < 0 ? name : rows[idx]['name'],
+        });
+      });
+  static List<Map<String, dynamic>> get notes {
+    final items = _json('farm_notes');
+    return items is List
+        ? [
+            for (final item in items)
+              if (item is Map<String, dynamic> &&
+                  item['message'] is String &&
+                  item['time'] is String)
+                item,
+          ]
+        : [];
+  }
+
+  static Future<void> addNote(String message, String time) => _edit(
+    'farm_notes',
+    () => jsonEncode([
+      ...notes,
+      {'message': message, 'time': time},
+    ]),
+  );
 }

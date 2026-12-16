@@ -1,457 +1,153 @@
-import 'package:flutter/material.dart';
-import '../app_config.dart';
+import '../i18n.dart';
+
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../services/app_storage.dart';
+import '../services/frost_alerts.dart';
 import '../widgets/app_header.dart';
 
-class ProfilePage extends StatefulWidget {
+class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
-
-  @override
-  State<ProfilePage> createState() => _ProfilePageState();
-}
-
-class _ProfilePageState extends State<ProfilePage>
-    with SingleTickerProviderStateMixin {
-  bool _isFarmInfoExpanded = false;
-  // Current on/off state of the settings that have a switch.
-  // Persisted with AppStorage so the choice survives app restarts.
-  final Map<String, bool> _switchValues = {
-    'Notifications': AppStorage.loadNotificationsEnabled(),
-  };
-  late AnimationController _animationController;
-  late Animation<double> _animation;
-
-  @override
-  void initState() {
-    super.initState();
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-    );
-    _animation = CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeInOut,
-    );
-  }
-
-  @override
-  void dispose() {
-    _animationController.dispose();
-    super.dispose();
-  }
-
-  void _onSettingTap(BuildContext context, String title) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Tapped: $title")),
-    );
-  }
-
-  void _onFarmDetailTap(BuildContext context) {
-    setState(() {
-      _isFarmInfoExpanded = !_isFarmInfoExpanded;
-      if (_isFarmInfoExpanded) {
-        _animationController.forward();
-      } else {
-        _animationController.reverse();
-      }
-    });
-  }
-
-  void _onEditProfileTap(BuildContext context) {
-    showDialog(
+  Future<void> _edit(BuildContext context) async {
+    var name = AppStorage.profileName;
+    final result = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("Edit Profile"),
-        content: const Text("This feature will be available soon!"),
+      builder: (ctx) => AlertDialog(
+        title: Text(context.tr('Edit profile')),
+        content: TextFormField(
+          initialValue: name,
+          autofocus: true,
+          decoration: InputDecoration(labelText: context.tr('Name')),
+          onChanged: (s) => name = s,
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text("OK"),
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(context.tr('Cancel')),
+          ),
+          TextButton(
+            onPressed: () {
+              if (name.trim().isNotEmpty) Navigator.pop(ctx, name.trim());
+            },
+            child: Text(context.tr('Save')),
           ),
         ],
       ),
     );
-  }
-
-  Future<void> _refreshData() async {
-    // Simulate network request
-    await Future.delayed(const Duration(seconds: 2));
-
-    if (!mounted) return; // Add mounted check after async gap
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Profile updated!")),
-    );
-  }
-
-  void _showStatDetail(String stat, String value) {
-    showModalBottomSheet(
-      context: context,
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              stat,
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
-            Text("Current value: $value"),
-            const SizedBox(height: 20),
-            Text("Historical Data for $stat",
-                style:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            const LinearProgressIndicator(value: 0.7),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("Close"),
-            ),
-          ],
-        ),
-      ),
-    );
+    if (result != null && context.mounted) {
+      await AppStorage.perform(context, () => AppStorage.saveName(result));
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            const AppHeader(),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _refreshData,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16.0),
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildProfileHeader(context),
-                      const SizedBox(height: 20),
-                      _buildFarmInfo(context),
-                      const SizedBox(height: 20),
-                      _buildSettings(context),
-                      const SizedBox(height: 20),
-                      _buildStatistics(),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildProfileHeader(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.black45,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      padding: const EdgeInsets.all(20),
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
       child: Column(
         children: [
-          const CircleAvatar(
-            radius: 60,
-            backgroundImage: AssetImage('assets/profile.png'),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            kUserName,
-            style: TextStyle(
-                fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
-          ),
-          const SizedBox(height: 8),
-          const Text("Olive Farmer",
-              style: TextStyle(fontSize: 18, color: Colors.green)),
-          const SizedBox(height: 16),
-          // Wrap moves the second item to a new line on narrow screens.
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 20,
-            runSpacing: 8,
-            children: [
-              _buildInfoItem(Icons.location_on, "İzmir, Turkey"),
-              _buildInfoItem(Icons.calendar_today, "Member since 2020"),
-            ],
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: () => _onEditProfileTap(context),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(30),
-              ),
-            ),
-            child: const Text("Edit Profile",
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoItem(IconData icon, String text) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: Colors.white, size: 18),
-        const SizedBox(width: 6),
-        Text(text, style: const TextStyle(fontSize: 16, color: Colors.white)),
-      ],
-    );
-  }
-
-  Widget _buildFarmInfo(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.black45,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text("Farm Information",
-              style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white)),
-          const SizedBox(height: 16),
-          _buildFarmInfoItem("Farm Name", "Golden Olive Groves"),
-          const SizedBox(height: 10),
-          _buildFarmInfoItem("Farm Size", "12 hectares"),
-
-          // Conditionally show more details when expanded
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            child: _isFarmInfoExpanded
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 10),
-                      _buildFarmInfoItem(
-                          "Primary Crops", "Olives, Mandarins, Lemons"),
-                      const SizedBox(height: 10),
-                      _buildFarmInfoItem("Last Harvest", "November 15, 2023"),
-                      const SizedBox(height: 10),
-                      _buildFarmInfoItem("Soil Type", "Clay Loam"),
-                      const SizedBox(height: 10),
-                      _buildFarmInfoItem(
-                          "Irrigation System", "Drip Irrigation"),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 10),
-                      _buildFarmInfoItem(
-                          "Primary Crops", "Olives, Mandarins, Lemons"),
-                      const SizedBox(height: 10),
-                      _buildFarmInfoItem("Last Harvest", "November 15, 2023"),
-                    ],
-                  ),
-          ),
-
-          const SizedBox(height: 16),
-          GestureDetector(
-            onTap: () => _onFarmDetailTap(context),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Text(_isFarmInfoExpanded ? "Show Less" : "View Farm Details",
-                    style: const TextStyle(fontSize: 16, color: Colors.green)),
-                const SizedBox(width: 8),
-                RotationTransition(
-                  turns: Tween(begin: 0.0, end: 0.5).animate(_animation),
-                  child: const Icon(Icons.arrow_downward,
-                      color: Colors.green, size: 18),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFarmInfoItem(String label, String value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 120,
-          child: Text(label,
-              style: const TextStyle(fontSize: 16, color: Colors.grey)),
-        ),
-        Expanded(
-          child: Text(value,
-              style: const TextStyle(fontSize: 16, color: Colors.white)),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSettings(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.black45,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text("Settings",
-              style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white)),
-          const SizedBox(height: 16),
-          _buildSettingItem(
-              context, Icons.notifications, "Notifications", true),
-          _buildSettingItem(context, Icons.language, "Language", false),
-          _buildSettingItem(context, Icons.sync, "Sync Data", false),
-          _buildSettingItem(
-              context, Icons.help_outline, "Help & Support", false),
-          _buildSettingItem(context, Icons.logout, "Logout", false),
-        ],
-      ),
-    );
-  }
-
-  void _setSwitch(BuildContext context, String text, bool value) {
-    setState(() => _switchValues[text] = value);
-    if (text == 'Notifications') AppStorage.saveNotificationsEnabled(value);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("$text is now ${value ? 'on' : 'off'}")),
-    );
-  }
-
-  Widget _buildSettingItem(
-      BuildContext context, IconData icon, String text, bool hasSwitch) {
-    final switchValue = _switchValues[text] ?? false;
-    return InkWell(
-      onTap: hasSwitch
-          ? () => _setSwitch(context, text, !switchValue)
-          : () => _onSettingTap(context, text),
-      borderRadius: BorderRadius.circular(8),
-      splashColor: Color.fromARGB(77, 76, 175, 80), // 30% opacity green
-      highlightColor: Color.fromARGB(26, 76, 175, 80), // 10% opacity green
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8.0),
-        child: Row(
-          children: [
-            Icon(icon, color: Colors.white, size: 22),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text(text,
-                  style: const TextStyle(fontSize: 16, color: Colors.white)),
-            ),
-            if (hasSwitch)
-              Switch(
-                value: switchValue,
-                onChanged: (value) => _setSwitch(context, text, value),
-                activeThumbColor: Colors.green,
-              )
-            else
-              const Icon(Icons.arrow_forward_ios,
-                  color: Colors.white, size: 16),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatistics() {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.black45,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text("Your Statistics",
-              style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white)),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(child: _buildStatItem("Crops", "4")),
-              Expanded(child: _buildStatItem("Harvests", "12")),
-              Expanded(child: _buildStatItem("Years", "3")),
-            ],
-          ),
-          const SizedBox(height: 20),
-          const Text("Recent Activity",
-              style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white)),
-          const SizedBox(height: 12),
-          _buildActivityItem(
-              "Updated irrigation schedule", "Yesterday", Icons.water_drop),
-          _buildActivityItem(
-              "Added new crop: Cabbage", "3 days ago", Icons.eco),
-          _buildActivityItem(
-              "Checked weather forecast", "1 week ago", Icons.wb_sunny),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatItem(String label, String value) {
-    return InkWell(
-      onTap: () => _showStatDetail(label, value),
-      borderRadius: BorderRadius.circular(8),
-      splashColor: Color.fromARGB(77, 76, 175, 80), // 30% opacity green
-      child: Column(
-        children: [
-          Text(value,
-              style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.green)),
-          const SizedBox(height: 4),
-          Text(label,
-              style: const TextStyle(fontSize: 14, color: Colors.white)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActivityItem(String activity, String time,
-      [IconData? customIcon]) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: Row(
-        children: [
-          Icon(customIcon ?? Icons.check_circle, color: Colors.green, size: 16),
-          const SizedBox(width: 12),
+          const AppHeader(),
           Expanded(
-              child: Text(activity,
-                  style: const TextStyle(fontSize: 14, color: Colors.white))),
-          Text(time,
-              style: TextStyle(fontSize: 14, color: Colors.grey.shade400)),
+            child: ValueListenableBuilder<int>(
+              valueListenable: AppStorage.changed,
+              builder: (context, _, child) {
+                final crops = AppStorage.farmCrops;
+                final area = crops.fold<double>(0, (n, r) => n + r['hectares']);
+                return ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    ListTile(
+                      title: Text(AppStorage.profileName),
+                      subtitle: Text(context.tr('Local farm profile')),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.edit),
+                        tooltip: context.tr('Edit profile'),
+                        onPressed: () => _edit(context),
+                      ),
+                    ),
+                    ListTile(
+                      title: Text(context.tr('Crops')),
+                      trailing: Text('${crops.length}'),
+                    ),
+                    ListTile(
+                      title: Text(context.tr('Planted area')),
+                      trailing: Text(
+                        '${NumberFormat.decimalPattern(Localizations.localeOf(context).languageCode).format(area)} ${context.tr('hectares')}',
+                      ),
+                    ),
+                    ListTile(
+                      title: Text(context.tr('Calendar entries')),
+                      trailing: Text(
+                        '${AppStorage.loadEvents().values.fold<int>(0, (count, rows) => count + rows.length)}',
+                      ),
+                    ),
+                    ListTile(
+                      title: Text(context.tr('Language')),
+                      trailing: DropdownButton<String>(
+                        value: AppStorage.language,
+                        items: const [
+                          DropdownMenuItem(value: 'en', child: Text('English')),
+                          DropdownMenuItem(value: 'tr', child: Text('Türkçe')),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            AppStorage.perform(
+                              context,
+                              () => AppStorage.saveLanguage(value),
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                    SwitchListTile(
+                      title: Text(context.tr('In-app calendar reminders')),
+                      value: AppStorage.loadNotificationsEnabled(),
+                      onChanged: (v) => AppStorage.perform(
+                        context,
+                        () => AppStorage.saveNotificationsEnabled(v),
+                      ),
+                    ),
+                    if (frostAlertsSupported)
+                      SwitchListTile(
+                        title: Text(context.tr('Frost alerts')),
+                        subtitle: Text(
+                          context.tr(
+                            'Background check every few hours for the selected place and crop',
+                          ),
+                        ),
+                        value: AppStorage.frostAlertsEnabled,
+                        onChanged: (v) => AppStorage.perform(context, () async {
+                          final allowed = await setFrostAlerts(v);
+                          if (!allowed && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  context.tr('Notifications are not allowed'),
+                                ),
+                              ),
+                            );
+                          }
+                        }),
+                      ),
+                    ExpansionTile(
+                      title: Text(context.tr('Help & Support')),
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Text(
+                            context.tr(
+                              'Choose a city on Dashboard. Add your crops and plan farm work on Crop. Open Weather to review or edit your calendar. Your profile and notes are saved on this device.',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
         ],
       ),
-    );
-  }
+    ),
+  );
 }
