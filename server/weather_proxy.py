@@ -26,18 +26,21 @@ _COORD = re.compile(r"^-?\d{1,3}(\.\d{1,2})?$")
 
 def location(query):
     """Upstream query parameters for a supported city or for coordinates
-    rounded to two decimals (about 1 km), or None when invalid."""
+    rounded to two decimals (about 1 km), or None when invalid. An optional
+    lang of "tr" or "en" selects the language of weather descriptions."""
     params = parse_qs(query)
+    lang = params.get("lang", [""])[0]
+    extra = {"lang": lang} if lang in ("tr", "en") else {}
     city = params.get("q", [""])[0]
     if city:
-        return {"q": city + ",TR"} if city in CITIES else None
+        return {"q": city + ",TR", **extra} if city in CITIES else None
     lat, lon = params.get("lat", [""])[0], params.get("lon", [""])[0]
     if not (_COORD.match(lat) and _COORD.match(lon)):
         return None
     lat, lon = float(lat), float(lon)
     if abs(lat) > 90 or abs(lon) > 180:
         return None
-    return {"lat": "%.2f" % lat, "lon": "%.2f" % lon}
+    return {"lat": "%.2f" % lat, "lon": "%.2f" % lon, **extra}
 
 
 def weather(place, endpoint):

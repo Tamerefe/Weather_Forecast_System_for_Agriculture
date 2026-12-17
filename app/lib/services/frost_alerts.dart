@@ -48,7 +48,7 @@ Future<void> initFrostAlerts() async {
 
 Future<void> _initNotifications() => _notifications.initialize(
   settings: const InitializationSettings(
-    android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    android: AndroidInitializationSettings('ic_stat_farm'),
   ),
 );
 

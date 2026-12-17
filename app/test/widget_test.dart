@@ -130,7 +130,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final toggle = find.descendant(
-      of: find.widgetWithText(SwitchListTile, 'In-app calendar reminders'),
+      of: find.widgetWithText(SwitchListTile, 'Calendar reminders'),
       matching: find.byType(Switch),
     );
     expect(tester.widget<Switch>(toggle).value, isTrue);

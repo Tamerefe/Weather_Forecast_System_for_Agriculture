@@ -3,7 +3,9 @@ import '../i18n.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/weather_service.dart';
+import '../theme.dart';
 import 'current_weather.dart' show OfflineNote;
+import 'forecast_chart.dart';
 
 class ForecastCard extends StatelessWidget {
   const ForecastCard({super.key, this.service});
@@ -59,8 +61,10 @@ class _ForecastState extends State<_Forecast> {
   @override
   Widget build(BuildContext context) => Card(
     child: ExpansionTile(
+      leading: IconBadge(Icons.date_range, color: FarmColors.forestLight),
       title: Text(
         '${context.tr('5-day forecast')} · ${context.placeName(widget.city)}',
+        style: TextStyle(fontWeight: FontWeight.w600),
       ),
       onExpansionChanged: (open) {
         if (open && periods == null) load();
@@ -75,7 +79,7 @@ class _ForecastState extends State<_Forecast> {
               );
             }
             if (loading || periods == null) {
-              return const LinearProgressIndicator();
+              return LinearProgressIndicator();
             }
             final days = <DateTime, List<ForecastPeriod>>{};
             for (final period in periods!) {
@@ -86,15 +90,22 @@ class _ForecastState extends State<_Forecast> {
               children: [
                 if (offlineSince != null)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: EdgeInsets.symmetric(horizontal: 16),
                     child: OfflineNote(savedAt: offlineSince!),
                   ),
                 if (periods!.any((p) => p.temperature < 0))
                   ListTile(
-                    leading: const Icon(Icons.ac_unit),
+                    leading: IconBadge(
+                      Icons.ac_unit,
+                      color: context.farm.water,
+                    ),
                     title: Text(context.tr('Below-freezing forecast')),
                     subtitle: Text(context.placeName(widget.city)),
                   ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 8),
+                  child: ForecastChart(periods: periods!),
+                ),
                 for (final day in days.entries)
                   ExpansionTile(
                     title: Text(
@@ -104,6 +115,17 @@ class _ForecastState extends State<_Forecast> {
                     children: [
                       for (final period in day.value)
                         ListTile(
+                          dense: true,
+                          leading: Icon(
+                            period.temperature < 0
+                                ? Icons.ac_unit
+                                : (period.rainChance ?? 0) >= 50
+                                ? Icons.umbrella
+                                : Icons.thermostat,
+                            color: period.temperature < 0
+                                ? context.farm.water
+                                : context.farm.muted,
+                          ),
                           title: Text(
                             '${period.cityTime.hour.toString().padLeft(2, "0")}:00 · ${period.temperature.toStringAsFixed(1)} °C',
                           ),

@@ -4,6 +4,7 @@ import '../i18n.dart';
 import '../services/app_storage.dart';
 import '../services/farm_advice.dart';
 import '../services/weather_service.dart';
+import '../theme.dart';
 import 'current_weather.dart';
 
 /// "Is today suitable?" card on the Dashboard.
@@ -19,25 +20,37 @@ class AdviceCard extends StatelessWidget {
         final crop = AppStorage.activeCropName;
         return Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  context.tr('Is today suitable?'),
-                  style: Theme.of(context).textTheme.titleLarge,
+                Row(
+                  children: [
+                    IconBadge(Icons.agriculture, color: context.farm.leaf),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        context.tr('Is today suitable?'),
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                  ],
                 ),
                 if (crop != null)
-                  Text(
-                    context.trFill(
-                      'For {crop} · frost threshold {th} °C (approx.)',
-                      {
-                        'crop': context.tr(crop),
-                        'th': frostThresholdFor(crop).toStringAsFixed(0),
-                      },
+                  Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                      style: TextStyle(color: context.farm.muted),
+                      context.trFill(
+                        'For {crop} · frost threshold {th} °C (approx.)',
+                        {
+                          'crop': context.tr(crop),
+                          'th': frostThresholdFor(crop).toStringAsFixed(0),
+                        },
+                      ),
                     ),
                   ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 FutureBuilder<(ForecastResult, WeatherData)>(
                   future: _load(weather),
                   builder: (context, snapshot) {
@@ -50,7 +63,7 @@ class AdviceCard extends StatelessWidget {
                       );
                     }
                     final data = snapshot.data;
-                    if (data == null) return const LinearProgressIndicator();
+                    if (data == null) return LinearProgressIndicator();
                     final (forecast, observation) = data;
                     final items = farmAdvice(
                       periods: forecast.periods,
@@ -74,7 +87,7 @@ class AdviceCard extends StatelessWidget {
                         if (forecast.offlineSince != null)
                           OfflineNote(savedAt: forecast.offlineSince!),
                         for (final item in items) _AdviceTile(item),
-                        const SizedBox(height: 4),
+                        SizedBox(height: 4),
                         Text(
                           context.tr(
                             'Rule-based guidance from the forecast. Check local conditions before acting.',
@@ -110,15 +123,27 @@ class _AdviceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icon, color) = switch (advice.level) {
-      AdviceLevel.good => (Icons.check_circle, Colors.lightGreen),
-      AdviceLevel.caution => (Icons.warning_amber_rounded, Colors.amber),
-      AdviceLevel.bad => (Icons.cancel, Colors.redAccent),
+      AdviceLevel.good => (Icons.check_circle, context.farm.good),
+      AdviceLevel.caution => (
+        Icons.warning_amber_rounded,
+        context.farm.caution,
+      ),
+      AdviceLevel.bad => (Icons.cancel, context.farm.bad),
     };
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: color),
-      title: Text(context.tr(advice.activity)),
-      subtitle: Text(context.trFill(advice.reason, advice.values)),
+    return Container(
+      margin: EdgeInsets.symmetric(vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: ListTile(
+        leading: Icon(icon, color: color, size: 28),
+        title: Text(
+          context.tr(advice.activity),
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(context.trFill(advice.reason, advice.values)),
+      ),
     );
   }
 }

@@ -1,136 +1,280 @@
+<div align="center">
+
+<img src="app/assets/logo.png" alt="FarmWeatherApp logo" width="120">
+
 # FarmWeatherApp
 
-FarmWeatherApp is a Flutter-based application designed to provide weather forecasts and agricultural recommendations to farmers. The app helps farmers make informed decisions about their crops by providing timely weather updates and actionable insights.
+**Weather Forecast System for Agriculture**
+
+Weather data and rule-based farm guidance for growers in Türkiye: current
+conditions, a five-day forecast, frost alerts and a farm calendar, in English
+and Turkish.
+
+[![Flutter](https://img.shields.io/badge/Flutter-3.50-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![Dart](https://img.shields.io/badge/Dart-3.14-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Web-3E9B4F)](#getting-started)
+[![License: MIT](https://img.shields.io/badge/license-MIT-F2B53A)](LICENSE.md)
+
+[Project website](https://tamerefe.github.io/Weather_Forecast_System_for_Agriculture/) ·
+[Software Requirements Specification](docs/SRS.pdf) ·
+[Intermediate Report](docs/IntermediateReport.pdf)
+
+</div>
+
+---
+
+## Contents
+
+- [Overview](#overview)
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [Architecture](#architecture)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [Testing](#testing)
+- [Project structure](#project-structure)
+- [Privacy](#privacy)
+- [Limitations](#limitations)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Overview
+
+Field work depends on the weather. Spraying in wind wastes product, irrigating
+before rain wastes water, and a single frost night can damage a season's crop.
+FarmWeatherApp turns the [OpenWeather](https://openweather.co.uk) forecast into
+direct answers for the farmer's selected place and crop. It also keeps a farm
+calendar that reminds the farmer of planned work.
+
+The application is built with Flutter and runs on Android and in the browser.
+In release builds a small Python proxy keeps the weather provider's API key on
+the server.
+
+## Screenshots
+
+| Dashboard | Daily guidance | Forecast chart |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/dashboard-light.png" width="240" alt="Dashboard with current weather"> | <img src="docs/screenshots/advice-light.png" width="240" alt="Is today suitable? guidance card"> | <img src="docs/screenshots/forecast-light.png" width="240" alt="Five-day temperature and precipitation chart"> |
+| **Farm calendar** | **Crops** | **Profile and settings** |
+| <img src="docs/screenshots/calendar-light.png" width="240" alt="Harvest and farm calendar"> | <img src="docs/screenshots/crop-light.png" width="240" alt="Crop page with planning actions"> | <img src="docs/screenshots/profile-light.png" width="240" alt="Profile with language, theme and alert settings"> |
+
+<details>
+<summary><b>Dark theme</b></summary>
+
+| Dashboard | Forecast chart | Profile and settings |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/dashboard-dark.png" width="240" alt="Dashboard in the dark theme"> | <img src="docs/screenshots/forecast-dark.png" width="240" alt="Forecast chart in the dark theme"> | <img src="docs/screenshots/profile-dark.png" width="240" alt="Profile in the dark theme"> |
+
+</details>
 
 ## Features
 
-- Current weather and the provider's five-day forecast for the selected city.
-  Expand the forecast in Weather to see dated three-hour periods in city time.
-- Local farm planning for pruning, irrigation, harvest and frost checks. Plans
-  appear in the farm calendar and the in-app reminder list. Equipment control,
-  background alarms and SMS require separate services.
-- Crop selection, editable area, private farm notes, a local profile and English
-  or Turkish display preferences persist on the device.
-- "My location": weather for the device position, rounded to about 1 km
-  before it leaves the phone.
-- "Is today suitable?": rule-based guidance for spraying, irrigation, field
-  work and frost, using the forecast and the active crop's approximate frost
-  threshold.
-- Frost alerts (Android): an optional background check every few hours that
-  sends a notification when frost is forecast for the selected place and crop.
-- Offline: the last good observation and forecast (up to 7 days old) are shown
-  with their save time when the weather service cannot be reached.
+### Weather
 
-## Getting Started
+- **Current conditions:** temperature, humidity, wind and a description in the
+  app language, for 13 Turkish cities or the device location.
+- **Five-day forecast:** three-hour periods in city time, a scrollable
+  temperature and precipitation chart, and a below-freezing warning.
+- **Device location:** coordinates are rounded to about 1 km before they leave
+  the phone.
+- **Offline mode:** the last good observation and forecast, up to seven days
+  old, are shown with the time they were saved.
+
+### Farm guidance
+
+- **"Is today suitable?":** rule-based guidance for spraying, irrigation, field
+  work and frost. It uses the forecast, the current wind and the active crop.
+- **Crop frost thresholds:** approximate thresholds for olive, lemon, mandarin,
+  tomato and cabbage, with a general default for other crops.
+- **Frost alerts (Android):** an optional background check every three hours
+  sends one notification per place and day when frost is forecast for the
+  active crop.
+
+### Planning
+
+- **Farm calendar:** plan pruning, irrigation, frost checks and harvests per
+  crop. Add, review and delete events by day, week or month.
+- **Calendar reminders (Android):** a phone notification one hour before each
+  event. Reminders survive a device restart.
+- **Farm notes:** private notes stored on the device.
+
+### Personalisation
+
+- English and Turkish interface.
+- Light and dark themes, either chosen in the profile or following the phone
+  setting.
+- Crops, planted area, profile name and all settings persist on the device.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Device["Android / Web client (Flutter)"]
+        UI["Pages and widgets"] --> WS["WeatherService"]
+        UI --> ST["AppStorage<br/>(shared_preferences)"]
+        WS --> ST
+        BG["Frost check<br/>(WorkManager)"] --> WS
+        RM["Calendar reminders"] --> ST
+    end
+    WS -- "debug: API key from .env" --> OW[("OpenWeather API")]
+    WS -- "release: HTTPS" --> PX["weather_proxy.py<br/>(WSGI)"]
+    PX -- "server-side key" --> OW
+```
+
+- **Client:** Flutter (Material 3), `http`, `shared_preferences`,
+  `table_calendar`, `geolocator`, `flutter_local_notifications`, `workmanager`.
+- **Proxy:** Python standard library only. It validates places and languages,
+  caches responses for ten minutes and limits upstream requests per minute.
+- **Guidance rules:** pure Dart functions in `services/farm_advice.dart`, with
+  unit tests.
+
+## Getting started
 
 ### Prerequisites
 
-- Flutter SDK 3.47 or newer, with Dart 3.13 or newer (tested with Flutter 3.50.1): [Install Flutter](https://flutter.dev/docs/get-started/install)
-- Dart SDK: Included with Flutter
-- Android Studio (Android SDK) for running on Android devices; the app also
-  runs in a web browser (`flutter run -d chrome`)
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) 3.47 or newer
+  with Dart 3.13 or newer. The app is tested with Flutter 3.50.1.
+- Android Studio with the Android SDK, for Android builds.
+- An [OpenWeather API key](https://openweathermap.org/api). The free plan
+  covers the Current Weather and 5 Day / 3 Hour Forecast endpoints used here.
+- Python 3, only to run the proxy. It uses the standard library only.
 
 ### Installation
 
-1. Clone the repository:
-    ```sh
-    git clone https://github.com/Tamerefe/Weather_Forecast_System_for_Agriculture.git
-    cd Weather_Forecast_System_for_Agriculture
-    ```
-
-2. Install dependencies (the Flutter project lives in the `app/` folder):
-    ```sh
-    cd app
-    flutter pub get
-    ```
-
-3. Create your API key file. Copy `.env.example` to `.env` and put your
-   [OpenWeatherMap](https://openweathermap.org/api) key in it. `.env` is git-ignored.
-    ```sh
-    cp .env.example .env
-    ```
-
-4. Run the app, passing the key in at build time:
-    ```sh
-    flutter run --dart-define-from-file=.env
-    ```
-    Direct API keys are accepted only in debug mode. Without a configured
-    provider the current-weather and forecast screens show their unavailable states.
-
-### Weather service for release builds
-
-The Python standard-library WSGI application in `server/weather_proxy.py`
-serves GET requests at `/weather` and `/forecast`. Set `OPENWEATHER_API_KEY`
-in the server environment. For local testing run `python server/weather_proxy.py`
-from the repository root. It listens on loopback port 8080. For distribution,
-mount the WSGI application behind HTTPS, under the same origin for web clients.
-Set the public URL of that mount when building the Flutter client:
-
 ```sh
-flutter build web --dart-define=WEATHER_PROXY_URL=https://your-host.example/api
+git clone https://github.com/Tamerefe/Weather_Forecast_System_for_Agriculture.git
+cd Weather_Forecast_System_for_Agriculture/app
+flutter pub get
+cp .env.example .env      # then put your API key in .env
+flutter run --dart-define-from-file=.env
 ```
 
-The proxy accepts the supported cities (`?q=Izmir`) or coordinates with at
-most two decimals (`?lat=38.42&lon=27.13`), caches successful provider responses for
-ten minutes per city and endpoint, and keeps the provider credential on the server.
-Set `OPENWEATHER_REQUESTS_PER_MINUTE` to the upstream budget for each WSGI
-worker (default 60). Cached responses do not consume this budget. When running
-multiple workers or replicas, divide the provider quota among them. To rotate
-the key, update the server environment and restart the workers.
+`.env` is ignored by Git. The key it contains is accepted only in debug builds.
+Without a key or a proxy, the weather screens show an "unavailable" state.
 
-### Android signing
-
-Create the ignored `app/android/key.properties` on the build machine with
-`storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Resolve relative
-keystore paths from `app/android`. Without this file the release variant is
-unsigned. Supply the same HTTPS proxy URL to `flutter build appbundle`.
-
-## Running the Tests
-
-```sh
-cd app
-flutter test
-```
-
-Run the proxy checks from the repository root with `python -m unittest discover -s server -v`.
-
-## Project Structure
-
-All Flutter code lives in the `app/` folder:
-
-- `lib/`: Dart source code.
-  - `main.dart`: Entry point and bottom navigation.
-  - `pages/`: Dashboard, Crop, Weather, Profile and private farm notes screens.
-  - `services/`: Weather API client (`weather_service.dart`), on-device storage
-    (`app_storage.dart`) and the notifications screen.
-  - `widgets/`: Shared widgets such as the page header.
-- `test/`: Unit and widget tests.
-- `assets/`: Images used in the app.
-- `android/`: Android-specific configuration.
-- `web/`: Web-specific configuration.
-- `pubspec.yaml`: Dependencies and metadata.
+To run in a browser instead, use `flutter run -d chrome --dart-define-from-file=.env`.
 
 ## Configuration
 
-### Android
+### Weather proxy for release builds
 
-The Android configuration is managed in `app/android/app/build.gradle.kts`.
-Key settings include:
+Release builds never contain the API key. Instead, they call
+`server/weather_proxy.py`, which serves `GET /weather` and `GET /forecast`.
 
-- `applicationId`: Application ID for the app.
-- `versionCode` and `versionName`: Taken from `version` in `pubspec.yaml`.
+| Environment variable | Purpose | Default |
+| --- | --- | --- |
+| `OPENWEATHER_API_KEY` | Provider key, kept on the server | required |
+| `OPENWEATHER_REQUESTS_PER_MINUTE` | Upstream request budget per worker | `60` |
+
+For a local test, run `python server/weather_proxy.py` from the repository root.
+It listens on `127.0.0.1:8080`. In production, serve the WSGI application over
+HTTPS. For web clients, serve it on the same origin as the app. Then pass its
+URL when you build the client:
+
+```sh
+flutter build web --release --dart-define=WEATHER_PROXY_URL=https://your-host.example/api
+flutter build appbundle --release --dart-define=WEATHER_PROXY_URL=https://your-host.example/api
+```
+
+The proxy accepts:
+- a supported city (`?q=Izmir`);
+- or coordinates with at most two decimals (`?lat=38.42&lon=27.13`);
+- and optionally `lang=tr` or `lang=en`.
+
+It rejects every other request. When you run several workers or replicas,
+divide the provider quota among them. To rotate the key, update the
+environment and restart the workers.
+
+### Android signing
+
+Create `app/android/key.properties` (ignored by Git) on the build machine with
+`storeFile`, `storePassword`, `keyAlias` and `keyPassword`. A relative
+`storeFile` path is resolved from `app/android`. Without this file, release
+builds are left unsigned.
+
+### Application metadata
+
+The application ID and signing configuration are in
+`app/android/app/build.gradle.kts`. The version name and code come from the
+`version` field in `app/pubspec.yaml`.
+
+## Testing
+
+```sh
+cd app
+flutter analyze --fatal-infos
+flutter test
+```
+
+```sh
+python -m unittest discover -s server -v
+```
+
+The Flutter tests cover:
+- the weather client and offline copies;
+- the guidance rules and frost alerts;
+- reminder scheduling;
+- storage;
+- the main user flows, as widget tests.
+
+The proxy tests cover input validation, caching and error handling.
+
+## Project structure
+
+```
+.
+├── app/                         Flutter application
+│   ├── lib/
+│   │   ├── main.dart            Entry point, themes and navigation
+│   │   ├── theme.dart           Light and dark palettes
+│   │   ├── i18n.dart            English and Turkish strings
+│   │   ├── pages/               Dashboard, Crop, Weather, Profile, Farm notes
+│   │   ├── services/            Weather client, storage, guidance rules,
+│   │   │                        frost alerts, calendar reminders, location
+│   │   └── widgets/             Weather card, forecast card and chart, header
+│   ├── test/                    Unit and widget tests
+│   ├── assets/                  Logo and images
+│   ├── android/  web/           Platform projects
+│   └── pubspec.yaml
+├── server/                      Weather proxy (WSGI) and its tests
+├── docs/                        Project website, screenshots, SRS and report
+├── LICENSE.md
+└── README.md
+```
+
+## Privacy
+
+- The profile, crops, calendar, notes and settings are stored only on the
+  device. There is no account and no analytics.
+- With "My location", only coordinates rounded to two decimals (about 1 km) are
+  sent to the weather service.
+- In release builds, requests go through the proxy. The proxy keeps responses
+  only in a ten-minute memory cache and writes nothing to disk. Access logs
+  depend on the web server that hosts it.
+
+## Limitations
+
+- Guidance and frost thresholds are general, approximate rules. They do not
+  replace local observation or professional agronomic advice.
+- Background frost alerts and calendar reminders are available on Android
+  only. Android may delay them a few minutes to save battery.
+- The supported city list covers 13 cities in Türkiye. Any other place can be
+  used through the device location.
 
 ## Contributing
 
-Contributions are welcome! Please fork the repository and submit a pull request for any improvements or bug fixes.
+Contributions are welcome. Please open an issue to discuss larger changes
+first. Before you submit a pull request, make sure that
+`flutter analyze --fatal-infos`, `flutter test` and the proxy tests pass.
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE.md) file for details.
+Released under the [MIT License](LICENSE.md). Copyright (c) 2024-2026
+B. Tamer Akipek.
 
-## Acknowledgements
+### Third-party notices
 
-- [Flutter](https://flutter.dev/)
-- [Dart](https://dart.dev/)
-
-For more information, visit the [official documentation](https://docs.flutter.dev/).
+- Weather data is provided by [OpenWeather](https://openweather.co.uk). Use of
+  the data is subject to OpenWeather's terms and attribution requirements.
+- [Flutter](https://flutter.dev) and its packages are distributed under their
+  own open-source licenses. Material icons are licensed under Apache 2.0.

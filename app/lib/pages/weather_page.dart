@@ -5,6 +5,7 @@ import 'package:table_calendar/table_calendar.dart';
 
 import '../widgets/app_header.dart';
 import '../services/app_storage.dart';
+import '../theme.dart';
 import '../widgets/current_weather.dart';
 import '../widgets/forecast_card.dart';
 
@@ -33,7 +34,7 @@ class _WeatherPageState extends State<WeatherPage> {
     return showDialog<Map<String, dynamic>>(
       context: context,
       barrierDismissible: true,
-      builder: (context) => const _AddEventDialog(),
+      builder: (context) => _AddEventDialog(),
     );
   }
 
@@ -42,18 +43,18 @@ class _WeatherPageState extends State<WeatherPage> {
     return SafeArea(
       child: Column(
         children: [
-          const AppHeader(),
+          AppHeader(),
           Expanded(
             child: RefreshIndicator(
               onRefresh: WeatherScope.of(context).refresh,
               child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16.0),
+                physics: AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
                 child: Column(
                   children: [
-                    const CurrentWeather(),
-                    const ForecastCard(),
-                    const SizedBox(height: 16),
+                    CurrentWeather(),
+                    ForecastCard(),
+                    SizedBox(height: 6),
                     ValueListenableBuilder<int>(
                       valueListenable: AppStorage.changed,
                       builder: (_, revision, child) => _buildCalendarSection(),
@@ -74,41 +75,46 @@ class _WeatherPageState extends State<WeatherPage> {
     final day = AppStorage.dayKey(_selectedDay ?? _focusedDay);
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0F2027), Color(0xFF203A43)],
-        ),
-        borderRadius: BorderRadius.circular(16),
+        color: context.farm.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: context.farm.line),
       ),
-      padding: const EdgeInsets.all(16.0),
+      padding: EdgeInsets.all(16.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              IconBadge(Icons.event_note, color: FarmColors.sun),
+              SizedBox(width: 12),
               Expanded(
                 child: Text(
                   context.tr("Harvest & Farm Calendar"),
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton(
-                onPressed: () => _addEvent(context),
-                child: Text(context.tr("Add Event")),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                padding: EdgeInsets.symmetric(vertical: 12),
+              ),
+              onPressed: () => _addEvent(context),
+              icon: Icon(Icons.add, size: 18),
+              label: Text(context.tr("Add Event")),
+            ),
+          ),
+          SizedBox(height: 8),
           Row(
             children: [
               IconButton(
                 tooltip: MaterialLocalizations.of(context).previousPageTooltip,
-                icon: const Icon(Icons.chevron_left),
+                icon: Icon(Icons.chevron_left),
                 onPressed: () => _calendarPages?.previousPage(
-                  duration: const Duration(milliseconds: 250),
+                  duration: Duration(milliseconds: 250),
                   curve: Curves.easeOut,
                 ),
               ),
@@ -116,6 +122,8 @@ class _WeatherPageState extends State<WeatherPage> {
                 child: Text(
                   MaterialLocalizations.of(context)
                       .formatMonthYear(_focusedDay),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
               TextButton(
@@ -136,9 +144,9 @@ class _WeatherPageState extends State<WeatherPage> {
               ),
               IconButton(
                 tooltip: MaterialLocalizations.of(context).nextPageTooltip,
-                icon: const Icon(Icons.chevron_right),
+                icon: Icon(Icons.chevron_right),
                 onPressed: () => _calendarPages?.nextPage(
-                  duration: const Duration(milliseconds: 250),
+                  duration: Duration(milliseconds: 250),
                   curve: Curves.easeOut,
                 ),
               ),
@@ -164,29 +172,56 @@ class _WeatherPageState extends State<WeatherPage> {
                 _focusedDay = focusedDay;
               });
             },
-            calendarStyle: const CalendarStyle(
+            daysOfWeekStyle: DaysOfWeekStyle(
+              weekdayStyle: TextStyle(
+                color: context.farm.muted,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+              weekendStyle: TextStyle(
+                color: context.farm.leaf,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+            ),
+            calendarStyle: CalendarStyle(
+              outsideDaysVisible: false,
+              weekendTextStyle: TextStyle(color: context.farm.leaf),
               todayDecoration: BoxDecoration(
-                color: Colors.green,
+                color: context.farm.soft,
                 shape: BoxShape.circle,
               ),
+              selectedTextStyle: TextStyle(
+                color: context.farm.background,
+                fontWeight: FontWeight.w700,
+              ),
+              todayTextStyle: TextStyle(
+                color: context.farm.accent,
+                fontWeight: FontWeight.w700,
+              ),
               selectedDecoration: BoxDecoration(
-                color: Colors.orange,
+                color: context.farm.leaf,
+                shape: BoxShape.circle,
+              ),
+              markerDecoration: BoxDecoration(
+                color: FarmColors.sun,
                 shape: BoxShape.circle,
               ),
             ),
             eventLoader: (day) => events[AppStorage.dayKey(day)] ?? [],
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           ...(events[day] ?? []).map(
             (event) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6.0),
+              padding: EdgeInsets.symmetric(vertical: 6.0),
               child: Card(
-                elevation: 2,
+                margin: EdgeInsets.zero,
+                color: context.farm.background,
                 child: ListTile(
                   leading: _getCategoryIcon(event['category']),
                   title: Text(
                     event['title'],
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,12 +232,12 @@ class _WeatherPageState extends State<WeatherPage> {
                       if (event['notes'].isNotEmpty)
                         Text(
                           event['notes'],
-                          style: const TextStyle(fontStyle: FontStyle.italic),
+                          style: TextStyle(fontStyle: FontStyle.italic),
                         ),
                     ],
                   ),
                   trailing: IconButton(
-                    icon: const Icon(Icons.delete, color: Colors.red),
+                    icon: Icon(Icons.delete, color: context.farm.bad),
                     onPressed: () => AppStorage.perform(
                       context,
                       () => AppStorage.deleteEvent(day, event),
@@ -233,7 +268,7 @@ class _WeatherPageState extends State<WeatherPage> {
         break;
       case 'Pruning':
         iconData = Icons.content_cut;
-        iconColor = Colors.blueGrey;
+        iconColor = Colors.blueGrey.shade200;
         break;
       case 'Fertilizing':
         iconData = Icons.spa;
@@ -299,7 +334,7 @@ class _AddEventDialogState extends State<_AddEventDialog> {
                   hintText: context.tr("Enter event title"),
                 ),
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: selectedCategory,
                 decoration: InputDecoration(labelText: context.tr("Category")),
@@ -328,11 +363,11 @@ class _AddEventDialogState extends State<_AddEventDialog> {
                   }
                 },
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               ListTile(
                 title: Text(context.tr("Time")),
                 subtitle: Text(selectedTime.format(context)),
-                trailing: const Icon(Icons.access_time),
+                trailing: Icon(Icons.access_time),
                 onTap: () async {
                   final picked = await showTimePicker(
                     context: context,
@@ -345,7 +380,7 @@ class _AddEventDialogState extends State<_AddEventDialog> {
                   }
                 },
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               TextField(
                 controller: notesController,
                 decoration: InputDecoration(

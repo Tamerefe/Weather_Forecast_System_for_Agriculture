@@ -5,6 +5,7 @@ import '../i18n.dart';
 import '../services/app_storage.dart';
 import '../services/location_service.dart';
 import '../services/weather_service.dart';
+import '../theme.dart';
 import '../widgets/advice_card.dart';
 import '../widgets/app_header.dart';
 import '../widgets/current_weather.dart';
@@ -38,43 +39,65 @@ class DashboardPage extends StatelessWidget {
   Widget build(BuildContext context) => SafeArea(
     child: Column(
       children: [
-        const AppHeader(),
+        AppHeader(),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
               ValueListenableBuilder<String>(
                 valueListenable: selectedCity,
-                builder: (context, place, _) => DropdownButton<String>(
-                  value: place,
-                  isExpanded: true,
-                  items: [
-                    if (parseGeoPlace(place) != null)
-                      DropdownMenuItem(
-                        value: place,
-                        child: Text('📍 ${context.tr('My location')}'),
+                builder: (context, place, _) => Container(
+                  margin: EdgeInsets.only(bottom: 6),
+                  padding: EdgeInsets.only(left: 14, right: 8),
+                  decoration: BoxDecoration(
+                    color: context.farm.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: context.farm.line),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: place,
+                      isExpanded: true,
+                      borderRadius: BorderRadius.circular(16),
+                      dropdownColor: context.farm.surface,
+                      icon: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: context.farm.accent,
                       ),
-                    DropdownMenuItem(
-                      value: _locate,
-                      child: Text(
-                        '📍 ${context.tr('Use my location')}',
-                        style: const TextStyle(color: Colors.lightGreen),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: context.farm.ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
                       ),
+                      items: [
+                        if (parseGeoPlace(place) != null)
+                          DropdownMenuItem(
+                            value: place,
+                            child: Text('📍 ${context.tr('My location')}'),
+                          ),
+                        DropdownMenuItem(
+                          value: _locate,
+                          child: Text(
+                            '📍 ${context.tr('Use my location')}',
+                            style: TextStyle(color: context.farm.leaf),
+                          ),
+                        ),
+                        for (final name in supportedCities)
+                          DropdownMenuItem(value: name, child: Text(name)),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        value == _locate
+                            ? _useLocation(context)
+                            : _select(context, value);
+                      },
                     ),
-                    for (final name in supportedCities)
-                      DropdownMenuItem(value: name, child: Text(name)),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    value == _locate
-                        ? _useLocation(context)
-                        : _select(context, value);
-                  },
+                  ),
                 ),
               ),
-              const CurrentWeather(),
-              const SizedBox(height: 8),
-              const AdviceCard(),
+              CurrentWeather(),
+              SizedBox(height: 8),
+              AdviceCard(),
             ],
           ),
         ),

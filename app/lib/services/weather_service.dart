@@ -124,7 +124,8 @@ class WeatherService {
     String city, {
     bool forceRefresh = false,
   }) async {
-    final key = city.toLowerCase();
+    // Descriptions come in the app language, so cache per language too.
+    final key = '${city.toLowerCase()}|${AppStorage.language}';
     final pending = _pending[key];
     if (pending != null) return pending;
     final cached = _cache[key];
@@ -194,9 +195,13 @@ class WeatherService {
       throw const _WeatherError('API key is not configured');
     }
     final geo = parseGeoPlace(place);
-    final location = geo == null
-        ? {'q': place}
-        : {'lat': geo.$1.toString(), 'lon': geo.$2.toString()};
+    final location = {
+      ...geo == null
+          ? {'q': place}
+          : {'lat': geo.$1.toString(), 'lon': geo.$2.toString()},
+      // Weather descriptions ("clear sky" / "açık") in the app language.
+      'lang': AppStorage.language,
+    };
     final url = _proxy.isEmpty
         ? Uri.https('api.openweathermap.org', '/data/2.5/$endpoint', {
             ...location,

@@ -9,6 +9,16 @@ void main() {
     await AppStorage.init();
   });
 
+  test('theme mode follows the phone until one is chosen', () async {
+    expect(AppStorage.themeMode, 'system');
+    await AppStorage.saveThemeMode('dark');
+    expect(AppStorage.themeMode, 'dark');
+    await AppStorage.init();
+    expect(AppStorage.themeMode, 'dark');
+    await AppStorage.saveThemeMode('sepia');
+    expect(AppStorage.themeMode, 'system');
+  });
+
   test('round-trips calendar events', () async {
     final day = DateTime.utc(2026, 3, 9);
     await AppStorage.saveEvents({

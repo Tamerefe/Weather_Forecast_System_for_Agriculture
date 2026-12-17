@@ -16,6 +16,7 @@ import 'package:farmweatherapp/pages/farmer_community_page.dart';
 import 'package:farmweatherapp/services/notification_page.dart';
 
 import 'package:farmweatherapp/widgets/forecast_card.dart';
+import 'package:farmweatherapp/widgets/forecast_chart.dart';
 
 import 'widget_test.dart' show pumpApp, openTab;
 
@@ -66,7 +67,7 @@ void main() {
     await openTab(t, 'Profile');
     await t.tap(
       find.descendant(
-        of: find.widgetWithText(SwitchListTile, 'In-app calendar reminders'),
+        of: find.widgetWithText(SwitchListTile, 'Calendar reminders'),
         matching: find.byType(Switch),
       ),
     );
@@ -75,10 +76,7 @@ void main() {
       t
           .widget<Switch>(
             find.descendant(
-              of: find.widgetWithText(
-                SwitchListTile,
-                'In-app calendar reminders',
-              ),
+              of: find.widgetWithText(SwitchListTile, 'Calendar reminders'),
               matching: find.byType(Switch),
             ),
           )
@@ -125,6 +123,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Below-freezing forecast'), findsOneWidget);
       expect(find.textContaining('Izmir'), findsNothing);
+      // The chart is drawn and describes the range for screen readers.
+      expect(find.byType(ForecastChart), findsOneWidget);
+      final label = tester
+          .widget<Semantics>(
+            find
+                .descendant(
+                  of: find.byType(ForecastChart),
+                  matching: find.byType(Semantics),
+                )
+                .first,
+          )
+          .properties
+          .label;
+      expect(label, startsWith('Temperature chart: '));
     },
   );
   setUp(() async {
@@ -163,7 +175,7 @@ void main() {
         proxyOverride: 'https://example.test/api',
         client: MockClient((r) async {
           expect(r.url.path, '/api/forecast');
-          expect(r.url.queryParameters, {'q': 'Ankara'});
+          expect(r.url.queryParameters, {'q': 'Ankara', 'lang': 'en'});
           return http.Response(
             '{"list":[{"dt":75600,"main":{"temp":2.5},"pop":0.8},{}],"city":{"timezone":10800}}',
             200,
@@ -462,7 +474,7 @@ void main() {
       await openTab(t, 'Profile');
       await t.tap(
         find.descendant(
-          of: find.widgetWithText(SwitchListTile, 'In-app calendar reminders'),
+          of: find.widgetWithText(SwitchListTile, 'Calendar reminders'),
           matching: find.byType(Switch),
         ),
       );

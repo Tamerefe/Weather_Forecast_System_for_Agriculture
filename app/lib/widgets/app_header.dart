@@ -3,6 +3,7 @@ import '../i18n.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_storage.dart';
+import '../theme.dart';
 import '../services/notification_page.dart';
 import '../pages/farmer_community_page.dart';
 
@@ -27,7 +28,7 @@ class AppHeader extends StatelessWidget {
   void _onNotificationTap(BuildContext context) {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const NotificationPage()),
+      MaterialPageRoute(builder: (_) => NotificationPage()),
     );
   }
 
@@ -35,7 +36,7 @@ class AppHeader extends StatelessWidget {
   void _onCommunityTap(BuildContext context) {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const FarmerCommunityPage()),
+      MaterialPageRoute(builder: (_) => FarmerCommunityPage()),
     );
   }
 
@@ -45,28 +46,29 @@ class AppHeader extends StatelessWidget {
     // header fits without overflowing.
     final showCommunityLabel = MediaQuery.sizeOf(context).width >= 400;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
+      padding: EdgeInsets.fromLTRB(16, 12, 8, 4),
       child: Row(
         children: [
           // Logo
           Container(
-            width: 45,
-            height: 45,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Color.fromRGBO(255, 255, 255, 0.9),
+              color: context.farm.ink,
+              border: Border.all(color: context.farm.line),
             ),
             child: Center(
               child: Image.asset(
                 'assets/logo.png',
                 cacheWidth: 96,
-                width: 32,
-                height: 32,
+                width: 36,
+                height: 36,
                 fit: BoxFit.contain,
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,7 +77,7 @@ class AppHeader extends StatelessWidget {
                   context.tr(_getGreeting()),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 16),
+                  style: TextStyle(color: context.farm.muted, fontSize: 13),
                 ),
                 ValueListenableBuilder<int>(
                   valueListenable: AppStorage.changed,
@@ -84,36 +86,44 @@ class AppHeader extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                      color: context.farm.ink,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           // Community button
           Tooltip(
             message: context.tr("Farm notes"),
             child: GestureDetector(
               onTap: () => _onCommunityTap(context),
               child: Container(
-                padding: const EdgeInsets.all(8),
+                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                 decoration: BoxDecoration(
-                  color: Colors.green.shade700,
+                  color: context.farm.soft,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.people, color: Colors.white, size: 18),
+                    Icon(
+                      Icons.sticky_note_2_outlined,
+                      color: context.farm.accent,
+                      size: 18,
+                    ),
                     if (showCommunityLabel) ...[
-                      const SizedBox(width: 4),
+                      SizedBox(width: 6),
                       Text(
                         context.tr("Farm notes"),
-                        style: TextStyle(color: Colors.white, fontSize: 12),
+                        style: TextStyle(
+                          color: context.farm.accent,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ],
@@ -121,11 +131,12 @@ class AppHeader extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: 4),
           // Notification icon
           IconButton(
             tooltip: context.tr('Calendar reminders'),
-            icon: const Icon(Icons.notifications),
+            color: context.farm.accent,
+            icon: Icon(Icons.notifications_none_rounded),
             onPressed: () => _onNotificationTap(context),
           ),
         ],

@@ -60,6 +60,8 @@ class ProxyTests(unittest.TestCase):
         query = parse_qs(urlsplit(fetch.call_args.args[0]).query)
         self.assertEqual((query["lat"], query["lon"]), (["38.42"], ["27.14"]))
         self.assertNotIn("q", query)
+        self.assertEqual(proxy.location("q=Izmir&lang=tr"), {"q": "Izmir,TR", "lang": "tr"})
+        self.assertEqual(proxy.location("q=Izmir&lang=xx"), {"q": "Izmir,TR"})
         for bad in ("lat=38.4234&lon=27.1", "lat=95&lon=27", "lat=abc&lon=1", "lat=38.4", ""):
             self.assertIsNone(proxy.location(bad), bad)
 

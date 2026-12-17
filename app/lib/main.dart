@@ -1,9 +1,12 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'services/app_storage.dart';
 import 'app_config.dart';
 import 'i18n.dart';
+import 'theme.dart';
 
+import 'services/event_reminders.dart';
 import 'services/frost_alerts.dart';
 import 'services/weather_service.dart';
 // Import the page files
@@ -21,7 +24,8 @@ Future<void> main() async {
   } catch (error) {
     debugPrint('Frost alerts unavailable (${error.runtimeType})');
   }
-  runApp(const FarmWeatherApp());
+  startEventReminders();
+  runApp(FarmWeatherApp());
 }
 
 Future<void> restoreFarmSession() async {
@@ -46,24 +50,18 @@ class FarmWeatherApp extends StatelessWidget {
       valueListenable: AppStorage.changed,
       builder: (context, _, child) => MaterialApp(
         locale: Locale(AppStorage.language),
-        supportedLocales: const [Locale("en"), Locale("tr")],
+        supportedLocales: [Locale("en"), Locale("tr")],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         title: 'Farm Weather App',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          // primarySwatch is ignored with Material 3; seed the color scheme
-          // instead so buttons, switches, etc. actually use the app's green.
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.green,
-            brightness: Brightness.dark,
-          ),
-          scaffoldBackgroundColor: const Color(0xFF3C2A21),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Color(0xFF3C2A21),
-            elevation: 0,
-          ),
-        ),
-        home: const HomePage(),
+        theme: farmTheme(Brightness.light),
+        darkTheme: farmTheme(Brightness.dark),
+        themeMode: switch (AppStorage.themeMode) {
+          'light' => ThemeMode.light,
+          'dark' => ThemeMode.dark,
+          _ => ThemeMode.system,
+        },
+        home: HomePage(),
       ),
     );
   }
@@ -88,61 +86,67 @@ class _HomePageState extends State<HomePage> {
 
   final _visited = <int>{0};
   final List<Widget> _pages = [
-    const DashboardPage(),
-    const CropPage(),
-    const WeatherPage(),
-    const ProfilePage(),
+    DashboardPage(),
+    CropPage(),
+    WeatherPage(),
+    ProfilePage(),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      // IndexedStack keeps every tab's State alive, so data such as calendar
-      // events is not lost when the user switches tabs.
-      body: WeatherScope(
-        controller: weather,
-        child: IndexedStack(
-          index: _currentIndex,
-          children: [
-            for (var i = 0; i < _pages.length; i++)
-              _visited.contains(i) ? _pages[i] : const SizedBox.shrink(),
-          ],
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Status bar icons follow the theme: light icons on brown, dark on white.
+      value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        // IndexedStack keeps every tab's State alive, so data such as calendar
+        // events is not lost when the user switches tabs.
+        body: WeatherScope(
+          controller: weather,
+          child: IndexedStack(
+            index: _currentIndex,
+            children: [
+              for (var i = 0; i < _pages.length; i++)
+                _visited.contains(i) ? _pages[i] : SizedBox.shrink(),
+            ],
+          ),
         ),
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _visited.add(index);
-            _currentIndex = index;
-          });
-        },
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: const Color(0xFF3C2A21),
-        selectedItemColor: Colors.green,
-        unselectedItemColor: Color.fromRGBO(255, 149, 0, 0.6),
-        elevation: 0,
-        selectedFontSize: 12,
-        unselectedFontSize: 10,
-        iconSize: 24,
-        items: [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.dashboard),
-            label: context.tr('Dashboard'),
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: context.farm.line)),
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.grass),
-            label: context.tr('Crop'),
+          child: NavigationBar(
+            selectedIndex: _currentIndex,
+            onDestinationSelected: (index) {
+              setState(() {
+                _visited.add(index);
+                _currentIndex = index;
+              });
+            },
+            destinations: [
+              NavigationDestination(
+                icon: Icon(Icons.space_dashboard_outlined),
+                selectedIcon: Icon(Icons.space_dashboard),
+                label: context.tr('Dashboard'),
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.eco_outlined),
+                selectedIcon: Icon(Icons.eco),
+                label: context.tr('Crop'),
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.wb_cloudy_outlined),
+                selectedIcon: Icon(Icons.wb_cloudy),
+                label: context.tr('Weather'),
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.person_outline),
+                selectedIcon: Icon(Icons.person),
+                label: context.tr('Profile'),
+              ),
+            ],
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.cloud),
-            label: context.tr('Weather'),
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person),
-            label: context.tr('Profile'),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_storage.dart';
+import '../theme.dart';
 import '../widgets/app_header.dart';
 
 class CropPage extends StatelessWidget {
@@ -13,7 +14,7 @@ class CropPage extends StatelessWidget {
   Future<void> _add(BuildContext context) async {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => const _AddCropDialog(),
+      builder: (_) => _AddCropDialog(),
     );
     if (result == null || !context.mounted) return;
     await AppStorage.perform(context, () async {
@@ -109,7 +110,7 @@ class CropPage extends StatelessWidget {
   Widget build(BuildContext context) => SafeArea(
     child: Column(
       children: [
-        const AppHeader(),
+        AppHeader(),
         Expanded(
           child: ValueListenableBuilder<int>(
             valueListenable: AppStorage.changed,
@@ -124,22 +125,66 @@ class CropPage extends StatelessWidget {
               final crop = crops.where((r) => r['name'] == active).firstOrNull;
               final hectares = crop?['hectares'] as double?;
               return ListView(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
                 children: [
-                  if (active != null) ...[
-                    Text(
-                      context.tr(active),
-                      style: Theme.of(context).textTheme.headlineMedium,
+                  if (active != null)
+                    Container(
+                      padding: EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFF5E9A3A), FarmColors.forestLight],
+                        ),
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.25),
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                            child: Icon(
+                              Icons.eco,
+                              color: Colors.white,
+                              size: 32,
+                            ),
+                          ),
+                          SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  context.tr(active),
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  hectares == null
+                                      ? context.tr('Alternative crop')
+                                      : '${NumberFormat.decimalPattern(Localizations.localeOf(context).languageCode).format(hectares)} ${context.tr('hectares')}',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    Text(
-                      hectares == null
-                          ? context.tr('Alternative crop')
-                          : '${NumberFormat.decimalPattern(Localizations.localeOf(context).languageCode).format(hectares)} ${context.tr('hectares')}',
-                    ),
-                  ],
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
+                    runSpacing: 8,
                     children: [
                       for (final name in names)
                         ChoiceChip(
@@ -153,34 +198,56 @@ class CropPage extends StatelessWidget {
                     ],
                   ),
                   if (active != null) ...[
-                    const Divider(),
-                    Text(
-                      context.tr('Farm calendar'),
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    Text(
-                      context.tr(
-                        'Plan work on this device. Calendar entries do not trigger alarms or control equipment.',
+                    SectionLabel(context.tr('Farm calendar')),
+                    Card(
+                      child: Column(
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
+                            child: Text(
+                              context.tr(
+                                'Plan work on this device. Calendar entries do not trigger alarms or control equipment.',
+                              ),
+                              style: TextStyle(
+                                color: context.farm.muted,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          for (final (category, icon, color) in [
+                            ('Pruning', Icons.content_cut, Color(0xFFB0BEC5)),
+                            (
+                              'Irrigation',
+                              Icons.water_drop,
+                              context.farm.water,
+                            ),
+                            ('Frost check', Icons.ac_unit, Color(0xFF9BCFF5)),
+                            (
+                              'Harvest',
+                              Icons.agriculture,
+                              context.farm.caution,
+                            ),
+                          ])
+                            ListTile(
+                              leading: IconBadge(icon, color: color),
+                              title: Text(
+                                '${context.tr('Plan')} ${context.tr(category).toLowerCase()}',
+                                style: TextStyle(fontWeight: FontWeight.w500),
+                              ),
+                              trailing: Icon(
+                                Icons.chevron_right,
+                                color: context.farm.muted,
+                              ),
+                              onTap: () => _plan(context, active, category),
+                            ),
+                        ],
                       ),
                     ),
-                    for (final category in [
-                      'Pruning',
-                      'Irrigation',
-                      'Frost check',
-                      'Harvest',
-                    ])
-                      ListTile(
-                        title: Text(
-                          '${context.tr('Plan')} ${context.tr(category).toLowerCase()}',
-                        ),
-                        trailing: const Icon(Icons.calendar_today),
-                        onTap: () => _plan(context, active, category),
-                      ),
                   ],
-                  const Divider(),
-                  Text(context.tr('Explore other crops')),
+                  SectionLabel(context.tr('Explore other crops')),
                   Wrap(
                     spacing: 8,
+                    runSpacing: 8,
                     children: [
                       for (final name in alternatives.where(
                         (n) => !names.contains(n),
@@ -200,11 +267,14 @@ class CropPage extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.all(12),
-          child: ElevatedButton.icon(
-            onPressed: () => _add(context),
-            icon: const Icon(Icons.add),
-            label: Text(context.tr('Add New Crop')),
+          padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => _add(context),
+              icon: Icon(Icons.add),
+              label: Text(context.tr('Add New Crop')),
+            ),
           ),
         ),
       ],
@@ -253,11 +323,7 @@ class _AddCropDialogState extends State<_AddCropDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: Colors.grey.shade900,
-      title: Text(
-        context.tr('Add New Crop'),
-        style: TextStyle(color: Colors.white),
-      ),
+      title: Text(context.tr('Add New Crop')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -267,23 +333,17 @@ class _AddCropDialogState extends State<_AddCropDialog> {
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(
                 hintText: context.tr('Crop Name'),
-                hintStyle: const TextStyle(color: Colors.grey),
                 errorText: _nameError,
               ),
-              style: const TextStyle(color: Colors.white),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             TextField(
               controller: _hectaresController,
               decoration: InputDecoration(
                 hintText: context.tr('Hectares'),
-                hintStyle: const TextStyle(color: Colors.grey),
                 errorText: _hectaresError,
               ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              style: const TextStyle(color: Colors.white),
+              keyboardType: TextInputType.numberWithOptions(decimal: true),
               onSubmitted: (_) => _submit(),
             ),
           ],
@@ -294,11 +354,7 @@ class _AddCropDialogState extends State<_AddCropDialog> {
           child: Text(context.tr('Cancel')),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-          onPressed: _submit,
-          child: Text(context.tr('Add')),
-        ),
+        ElevatedButton(onPressed: _submit, child: Text(context.tr('Add'))),
       ],
     );
   }

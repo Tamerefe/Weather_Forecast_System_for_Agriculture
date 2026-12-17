@@ -150,6 +150,15 @@ class AppStorage {
   static String get language => _string('language') == 'tr' ? 'tr' : 'en';
   static Future<void> saveLanguage(String value) =>
       _edit('language', () => value);
+
+  /// 'system' (follow the phone), 'light' or 'dark'.
+  static String get themeMode => switch (_string('theme_mode')) {
+    'light' => 'light',
+    'dark' => 'dark',
+    _ => 'system',
+  };
+  static Future<void> saveThemeMode(String value) =>
+      _edit('theme_mode', () => value);
   static String get profileName => _string('profile_name') ?? 'Farmer';
   static Future<void> saveName(String value) =>
       _edit('profile_name', () => value.trim());
@@ -158,6 +167,18 @@ class AppStorage {
       DateTime.utc(day.year, day.month, day.day);
   static bool _validMinutes(dynamic minutes) =>
       minutes is int && minutes >= 0 && minutes < 1440;
+
+  /// Minutes after midnight of an event, also for legacy "HH:MM" rows;
+  /// null when the time cannot be read.
+  static int? eventMinutes(Map<String, dynamic> event) {
+    final minutes = event['minutes'];
+    if (_validMinutes(minutes)) return minutes as int;
+    final match = RegExp(r'^(\d{1,2}):(\d{2})$')
+        .firstMatch('${event['time'] ?? ''}'.trim());
+    if (match == null) return null;
+    final value = int.parse(match[1]!) * 60 + int.parse(match[2]!);
+    return _validMinutes(value) && int.parse(match[2]!) < 60 ? value : null;
+  }
 
   static String eventTime(BuildContext context, Map<String, dynamic> event) {
     final minutes = event['minutes'];
