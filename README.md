@@ -6,9 +6,9 @@
 
 **Weather Forecast System for Agriculture**
 
-Weather data and rule-based farm guidance for growers in Türkiye: current
-conditions, a five-day forecast, frost alerts and a farm calendar, in English
-and Turkish.
+It does not only show the weather. It tells growers what to do in the field:
+whether today suits spraying, irrigation or field work, and whether tonight is
+a frost risk for *their* crop.
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.50-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.14-0175C2?logo=dart&logoColor=white)](https://dart.dev)
@@ -26,6 +26,7 @@ and Turkish.
 ## Contents
 
 - [Overview](#overview)
+- [Why FarmWeatherApp?](#why-farmweatherapp)
 - [Screenshots](#screenshots)
 - [Features](#features)
 - [Architecture](#architecture)
@@ -49,6 +50,27 @@ calendar that reminds the farmer of planned work.
 The application is built with Flutter and runs on Android and in the browser.
 In release builds a small Python proxy keeps the weather provider's API key on
 the server.
+
+## Why FarmWeatherApp?
+
+**A weather app shows the data. FarmWeatherApp tells the farmer what to do.**
+
+Take one night and one forecast: wind 22 km/h, a 45% chance of rain and a low
+of −0.5 °C.
+
+| A general weather app | FarmWeatherApp |
+| --- | --- |
+| Wind: 22 km/h | ✕ **Spraying:** too windy (22 km/h), spray drift |
+| Chance of rain: 45% | ⚠ **Field work:** some rain possible (45%) |
+| Low: −0.5 °C | ⚠ **Frost, olive** (threshold −3 °C): close to the frost threshold |
+| | ✕ **Frost, lemon** (threshold 0 °C): frost risk. With frost alerts on, the phone is notified even if the app is closed. |
+
+- **Decisions, not data:** spraying, irrigation, field work and frost are
+  each rated *suitable*, *caution* or *not suitable*, and the reason is given.
+- **Specific to the crop:** each crop has its own frost threshold. The same
+  night can be safe for olives and dangerous for lemons.
+- **It tells you first:** frost risk and planned farm work reach the phone as
+  notifications, without opening the app.
 
 ## Screenshots
 

@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FarmWeatherApp · Tarım için hava durumu</title>
-<meta name="description" content="FarmWeatherApp: çiftçiler için hava durumu, 5 günlük tahmin, don uyarısı ve tarla takvimi bir arada. Flutter ile geliştirilmiş açık kaynak mobil uygulama.">
+<meta name="description" content="FarmWeatherApp hava durumunu değil, tarlada ne yapacağınızı söyler: ürününüze göre ilaçlama, sulama ve don kararları, don uyarısı ve tarla takvimi. Açık kaynak Flutter uygulaması.">
 <meta property="og:title" content="FarmWeatherApp · Tarım için hava durumu">
-<meta property="og:description" content="Hava durumu, 5 günlük tahmin, don uyarısı ve tarla takvimi tek bir mobil uygulamada.">
+<meta property="og:description" content="Hava durumunu değil, tarlada ne yapacağınızı söyler: ürününüze göre ilaçlama, sulama ve don kararları.">
 <meta property="og:image" content="assets/advice.webp">
 <meta name="theme-color" content="#2A1D16">
 <link rel="icon" href="assets/favicon.png">
@@ -265,6 +265,103 @@ p { margin: 0; }
 }
 
 .stat span { font-size: 15px; }
+
+/* ---------- difference ---------- */
+
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 24px;
+  align-items: stretch;
+}
+
+.compare-card {
+  border-radius: var(--radius);
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.compare-card .who {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.compare-card.plain {
+  background: var(--paper);
+  border: 1.5px dashed var(--line);
+}
+.compare-card.plain .who { color: var(--muted); }
+
+.compare-card.ours {
+  background: var(--soil);
+  border: 1.5px solid var(--soil-3);
+  color: var(--body-dark);
+  box-shadow: 0 24px 48px -24px rgba(42, 29, 22, 0.55);
+}
+.compare-card.ours .who { color: var(--sprout); }
+
+.reading {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--cream-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+.reading span { color: var(--muted); font-weight: 500; }
+
+.compare-card .verdict-note { margin-top: auto; color: var(--muted); font-style: italic; }
+
+.decision {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 4px 14px;
+  align-items: start;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--soil-2);
+}
+.decision .mark {
+  grid-row: span 2;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  color: var(--soil);
+}
+.decision.bad .mark { background: #F07167; }
+.decision.warn .mark { background: var(--amber); }
+.decision.good .mark { background: var(--sprout); }
+.decision strong { color: var(--cream); }
+.decision small { font-size: 15px; line-height: 1.45; }
+.decision .crop { color: var(--sprout); font-weight: 600; }
+
+.alert-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--cream);
+}
+.alert-line svg { width: 20px; height: 20px; color: var(--amber); flex: none; }
+
+.pillars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin-top: 48px;
+}
+.pillar { border-top: 3px solid var(--green); padding-top: 20px; }
+.pillar p { font-size: 16px; }
+.compare-foot { margin-top: 28px; font-size: 15px; color: var(--muted); }
 
 /* ---------- features ---------- */
 
@@ -548,6 +645,7 @@ pre {
 /* ---------- responsive ---------- */
 
 @media (max-width: 1000px) {
+  .compare, .pillars { grid-template-columns: 1fr; }
   .hero .wrap { grid-template-columns: 1fr; padding-top: 64px; }
   .hero-visual { height: 520px; max-width: 520px; width: 100%; margin: 0 auto; }
   .features, .cols-3 { grid-template-columns: 1fr 1fr; }
@@ -590,6 +688,7 @@ pre {
       FarmWeatherApp
     </a>
     <ul class="nav-links">
+      <li><a href="#farkimiz">Farkımız</a></li>
       <li><a href="#ozellikler">Özellikler</a></li>
       <li><a href="#ekranlar">Ekranlar</a></li>
       <li><a href="#nasil-calisir">Nasıl çalışır</a></li>
@@ -604,14 +703,14 @@ pre {
   <div class="wrap">
     <div>
       <p class="eyebrow">Tarım için hava durumu</p>
-      <h1>Tarladaki kararlarınızı hava durumuna göre verin.</h1>
-      <p class="hero-lead">FarmWeatherApp; güncel havayı, 5 günlük tahmini, don uyarısını ve tarla takvimini çiftçiler için tek bir mobil uygulamada topluyor.</p>
+      <h1>Hava durumunu değil, tarlada ne yapacağınızı söyler.</h1>
+      <p class="hero-lead">FarmWeatherApp tahmini ürününüze göre yorumlar: bugün ilaçlama, sulama ya da tarla işi için uygun mu, ürününüz için don riski var mı. Riskli bir gece yaklaşınca telefonunuza haber verir.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="https://github.com/Tamerefe/Weather_Forecast_System_for_Agriculture">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
           Kaynak kodu
         </a>
-        <a class="btn btn-ghost" href="#ekranlar">Ekranları gör</a>
+        <a class="btn btn-ghost" href="#farkimiz">Farkımız ne?</a>
       </div>
       <p class="hero-note">Flutter ile geliştirildi · Android ve web · Açık kaynak (MIT)</p>
     </div>
@@ -628,6 +727,64 @@ pre {
     <div class="stat"><strong>5 gün</strong><span>3 saatlik dilimlerle tahmin</span></div>
     <div class="stat"><strong>TR · EN</strong><span>iki dilli arayüz</span></div>
     <div class="stat"><strong>65 test</strong><span>her push'ta otomatik çalışır</span></div>
+  </div>
+</section>
+
+<section class="section" id="farkimiz">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">Farkımız</p>
+      <h2>Hava uygulaması size veriyi gösterir. FarmWeatherApp ne yapmanız gerektiğini söyler.</h2>
+      <p>Aynı gece, aynı tahmin. Sıradan bir uygulama sayıları listeler; FarmWeatherApp bu sayıları işinize ve ürününüze göre yorumlar.</p>
+    </div>
+    <div class="compare">
+      <div class="compare-card plain reveal">
+        <p class="who">Sıradan hava uygulaması</p>
+        <div class="reading">Rüzgâr <span>22 km/s</span></div>
+        <div class="reading">Yağış olasılığı <span>%45</span></div>
+        <div class="reading">Gece en düşük <span>−0,5 °C</span></div>
+        <p class="verdict-note">İlaçlama yapılır mı, zeytin ve limon bu soğuğa dayanır mı? Kararı size bırakır.</p>
+      </div>
+      <div class="compare-card ours reveal">
+        <p class="who">FarmWeatherApp · Bugün uygun mu?</p>
+        <div class="decision bad">
+          <span class="mark" aria-hidden="true">✕</span>
+          <strong>İlaçlama</strong>
+          <small>Rüzgâr çok kuvvetli (22 km/s): ilaç sürüklenir</small>
+        </div>
+        <div class="decision warn">
+          <span class="mark" aria-hidden="true">!</span>
+          <strong>Tarla işleri</strong>
+          <small>Hafif yağış ihtimali var (%45)</small>
+        </div>
+        <div class="decision warn">
+          <span class="mark" aria-hidden="true">!</span>
+          <strong>Don · <span class="crop">Zeytin</span></strong>
+          <small>Eşik −3 °C. Don eşiğine yakın: en düşük −0,5 °C</small>
+        </div>
+        <div class="decision bad">
+          <span class="mark" aria-hidden="true">✕</span>
+          <strong>Don · <span class="crop">Limon</span></strong>
+          <small>Eşik 0 °C. Don riski: gece −0,5 °C bekleniyor</small>
+        </div>
+        <p class="alert-line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Don uyarıları açıksa limon yetiştiricisinin telefonuna, uygulamayı açmasa da bildirim gider.</p>
+      </div>
+    </div>
+    <div class="pillars">
+      <div class="pillar reveal">
+        <h3>Veri değil karar</h3>
+        <p>İlaçlama, sulama, tarla işleri ve don için uygun, dikkat ya da uygun değil cevabı, nedeniyle birlikte.</p>
+      </div>
+      <div class="pillar reveal">
+        <h3>Ürününüze göre</h3>
+        <p>Zeytin, limon, mandalina, domates ve lahana için ayrı don eşikleri. Aynı gece bir ürün için güvenli, diğeri için risklidir.</p>
+      </div>
+      <div class="pillar reveal">
+        <h3>Siz bakmadan haber verir</h3>
+        <p>Don riski ve takvimdeki işler için telefona bildirim gelir. Uygulamayı açmanız gerekmez.</p>
+      </div>
+    </div>
+    <p class="compare-foot reveal">Öneriler tahmine dayalı kurallardır; don eşikleri yaklaşık değerlerdir. Uygulamadan önce tarladaki koşulları kontrol edin.</p>
   </div>
 </section>
 
