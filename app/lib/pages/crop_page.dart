@@ -6,34 +6,37 @@ import 'package:material_ui/material_ui.dart';
 import '../services/app_storage.dart';
 import '../theme.dart';
 import '../widgets/app_header.dart';
+import 'cyprus_map_page.dart';
+
+/// Asks for a crop name and area and saves it to the farm. [name] pre-fills
+/// the name, e.g. when adding a crop from the Cyprus map.
+Future<void> addCrop(BuildContext context, {String? name}) async {
+  final result = await showDialog<Map<String, dynamic>>(
+    context: context,
+    builder: (_) => _AddCropDialog(initialName: name),
+  );
+  if (result == null || !context.mounted) return;
+  await AppStorage.perform(context, () async {
+    final name = result['name'] as String;
+    final exists = AppStorage.farmCrops.any(
+      (crop) => (crop['name'] as String).toLowerCase() == name.toLowerCase(),
+    );
+    await AppStorage.upsertCrop(name, result['hectares']);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr(exists ? 'Crop area updated' : 'Crop added'),
+          ),
+        ),
+      );
+    }
+  });
+}
 
 class CropPage extends StatelessWidget {
   const CropPage({super.key});
   static const alternatives = ['Cabbage', 'Mandarin', 'Lemon', 'Tomato'];
-
-  Future<void> _add(BuildContext context) async {
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => _AddCropDialog(),
-    );
-    if (result == null || !context.mounted) return;
-    await AppStorage.perform(context, () async {
-      final name = result['name'] as String;
-      final exists = AppStorage.farmCrops.any(
-        (crop) => (crop['name'] as String).toLowerCase() == name.toLowerCase(),
-      );
-      await AppStorage.upsertCrop(name, result['hectares']);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              context.tr(exists ? 'Crop area updated' : 'Crop added'),
-            ),
-          ),
-        );
-      }
-    });
-  }
 
   Future<void> _plan(BuildContext context, String crop, String category) async {
     final today = DateTime.now();
@@ -261,6 +264,30 @@ class CropPage extends StatelessWidget {
                         ),
                     ],
                   ),
+                  SizedBox(height: 12),
+                  Card(
+                    child: ListTile(
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      leading: IconBadge(Icons.map_outlined),
+                      title: Text(
+                        context.tr('Cyprus crop map'),
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        context.tr('Which crops suit which region'),
+                      ),
+                      trailing: Icon(
+                        Icons.chevron_right,
+                        color: context.farm.muted,
+                      ),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => CyprusMapPage()),
+                      ),
+                    ),
+                  ),
                 ],
               );
             },
@@ -271,7 +298,7 @@ class CropPage extends StatelessWidget {
           child: SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: () => _add(context),
+              onPressed: () => addCrop(context),
               icon: Icon(Icons.add),
               label: Text(context.tr('Add New Crop')),
             ),
@@ -285,14 +312,17 @@ class CropPage extends StatelessWidget {
 /// Dialog for adding a crop. Owns its controllers so they are disposed only
 /// after the dialog is fully closed. Returns `{'name': String, 'hectares': double}`.
 class _AddCropDialog extends StatefulWidget {
-  const _AddCropDialog();
+  const _AddCropDialog({this.initialName});
+  final String? initialName;
 
   @override
   State<_AddCropDialog> createState() => _AddCropDialogState();
 }
 
 class _AddCropDialogState extends State<_AddCropDialog> {
-  final TextEditingController _nameController = TextEditingController();
+  late final TextEditingController _nameController = TextEditingController(
+    text: widget.initialName == null ? null : context.tr(widget.initialName!),
+  );
   final TextEditingController _hectaresController = TextEditingController();
   String? _nameError;
   String? _hectaresError;
@@ -317,7 +347,13 @@ class _AddCropDialogState extends State<_AddCropDialog> {
           : null;
     });
     if (_nameError != null || _hectaresError != null) return;
-    Navigator.of(context).pop({'name': name, 'hectares': hectares});
+    // Keep the English name of a suggested crop so it matches its frost
+    // threshold and translation in every language.
+    final initial = widget.initialName;
+    final saved = initial != null && name == context.tr(initial)
+        ? initial
+        : name;
+    Navigator.of(context).pop({'name': saved, 'hectares': hectares});
   }
 
   @override
