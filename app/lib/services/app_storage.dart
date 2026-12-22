@@ -159,7 +159,8 @@ class AppStorage {
   };
   static Future<void> saveThemeMode(String value) =>
       _edit('theme_mode', () => value);
-  static String get profileName => _string('profile_name') ?? 'Farmer';
+  static String get profileName =>
+      _string('profile_name') ?? translate(language, 'Farmer');
   static Future<void> saveName(String value) =>
       _edit('profile_name', () => value.trim());
 

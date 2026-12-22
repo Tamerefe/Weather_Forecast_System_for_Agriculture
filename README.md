@@ -94,7 +94,11 @@ of −0.5 °C.
 ### Weather
 
 - **Current conditions:** temperature, humidity, wind and a description in the
-  app language, for 13 Turkish cities or the device location.
+  app language, for 13 cities in Türkiye, 9 in Cyprus or the device location.
+- **Cyprus crop map:** seven farming regions with commonly grown crops, their
+  water need, the region's current weather and a 48-hour frost check per crop.
+- **Planting and harvest months:** approximate months per crop, and a view of
+  what is planted and harvested in Cyprus in any month.
 - **Five-day forecast:** three-hour periods in city time, a scrollable
   temperature and precipitation chart, and a below-freezing warning.
 - **Device location:** coordinates are rounded to about 1 km before they leave
@@ -280,8 +284,25 @@ The proxy tests cover input validation, caching and error handling.
   replace local observation or professional agronomic advice.
 - Background frost alerts and calendar reminders are available on Android
   only. Android may delay them a few minutes to save battery.
-- The supported city list covers 13 cities in Türkiye. Any other place can be
-  used through the device location.
+- The supported city list covers 13 cities in Türkiye and 9 in Cyprus. Any
+  other place can be used through the device location.
+- The Cyprus crop map is schematic, and its crop lists are general information
+  that has not been reviewed by an agronomist.
+- Planting and harvest months are approximate and compiled from published
+  sources of varying quality. Planting months are given only for potato,
+  tomato, wheat and barley:
+  - wheat, barley and carob: W. Bevan,
+    [*Notes on Agriculture in Cyprus*](https://www.gutenberg.org/ebooks/32392)
+    (1919), and a dryland
+    [sowing date study](https://www.sciencedirect.com/science/article/abs/pii/0378429084900212);
+  - potato: [PotatoPro](https://www.potatopro.com/potato-markets/cyprus) and
+    [Heartland of Legends](http://heartlandoflegends.com/crops/), which also
+    covers tomato, apple and olive;
+  - grape: [climate impact study](https://www.mdpi.com/2073-4433/11/6/608);
+  - citrus, banana, avocado and cherry: consumer guides by
+    [Cyprus FAQ](https://cyprus-faq.com/en/south/miscellaneous/frukty-na-kipre-chto-i-kogda-pokupat-1/),
+    [Cyprus Inform](https://www.kiprinform.com/en/articles/seasonal-fruit-in-cyprus/)
+    and [Objectif Chypre](https://objectifchypre.com/en/useful-seasonal-fruit-cyprus-month-by-month-calendar).
 
 ## Contributing
 

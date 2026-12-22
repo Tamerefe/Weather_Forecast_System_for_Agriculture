@@ -200,9 +200,14 @@ List<Advice> farmAdvice({
           ),
   );
 
-  // Frost for the active crop.
+  advice.add(frostAdvice(next48, crop));
+  return advice;
+}
+
+/// Frost advice for [crop] over [periods], which must not be empty.
+Advice frostAdvice(List<ForecastPeriod> periods, String? crop) {
   final threshold = frostThresholdFor(crop);
-  final lowest = next48.reduce(
+  final lowest = periods.reduce(
     (a, b) => a.temperature <= b.temperature ? a : b,
   );
   final when =
@@ -212,27 +217,24 @@ List<Advice> farmAdvice({
     'th': _num(threshold),
     'when': when,
   };
-  advice.add(
-    lowest.temperature <= threshold
-        ? Advice(
-            'Frost',
-            AdviceLevel.bad,
-            'Frost risk: {t} °C at {when} (threshold {th} °C)',
-            values,
-          )
-        : lowest.temperature <= threshold + 3
-        ? Advice(
-            'Frost',
-            AdviceLevel.caution,
-            'Close to the frost threshold: lowest {t} °C at {when}',
-            values,
-          )
-        : Advice(
-            'Frost',
-            AdviceLevel.good,
-            'No frost expected (lowest {t} °C)',
-            values,
-          ),
-  );
-  return advice;
+  return lowest.temperature <= threshold
+      ? Advice(
+          'Frost',
+          AdviceLevel.bad,
+          'Frost risk: {t} °C at {when} (threshold {th} °C)',
+          values,
+        )
+      : lowest.temperature <= threshold + 3
+      ? Advice(
+          'Frost',
+          AdviceLevel.caution,
+          'Close to the frost threshold: lowest {t} °C at {when}',
+          values,
+        )
+      : Advice(
+          'Frost',
+          AdviceLevel.good,
+          'No frost expected (lowest {t} °C)',
+          values,
+        );
 }

@@ -10,7 +10,7 @@ extension AppTranslations on BuildContext {
 
   /// Display name of a place: a city, or "My location" for a `geo:` place.
   String placeName(String place) =>
-      place.startsWith('geo:') ? tr('My location') : place;
+      tr(place.startsWith('geo:') ? 'My location' : place);
 }
 
 /// Translation without a BuildContext (e.g. in a background task).
@@ -168,10 +168,33 @@ const _turkish = {
   "Cherry": "Kiraz",
   "Banana": "Muz",
   "Avocado": "Avokado",
+  "Farmer": "Çiftçi",
+  "Nicosia": "Lefkoşa",
+  "Kyrenia": "Girne",
+  "Famagusta": "Gazimağusa",
+  "Morphou": "Güzelyurt",
+  "Iskele": "İskele",
+  "Limassol": "Limasol",
+  "Larnaca": "Larnaka",
+  "Paphos": "Baf",
+  "Weather in this region": "Bu bölgede hava",
+  "Region weather unavailable · Retry":
+      "Bölgenin havası alınamadı · Tekrar dene",
+  "Lowest in 48 hours: {t} °C": "48 saatte en düşük: {t} °C",
+  "No frost risk · threshold {th} °C": "Don riski yok · eşik {th} °C",
+  "Near frost threshold · {th} °C": "Don eşiğine yakın · {th} °C",
+  "Frost risk · threshold {th} °C": "Don riski · eşik {th} °C",
+  "Forecast for the marked point, next 48 hours. Frost thresholds are approximate.": "İşaretli noktanın 48 saatlik tahminine göredir. Don eşikleri yaklaşıktır.",
   "Cyprus crop map": "Kıbrıs ürün haritası",
   "Which crops suit which region": "Hangi bölgeye hangi ürün uygun",
   "Tap a region to see crops commonly grown there.":
       "Bir bölgeye dokunun, orada yaygın yetiştirilen ürünleri görün.",
+  "Month by month": "Ay ay ekim ve hasat",
+  "Sowing or planting": "Ekim/dikim",
+  "Previous month": "Önceki ay",
+  "Next month": "Sonraki ay",
+  "None of the listed crops": "Listedeki ürünlerden yok",
+  "Approximate months from published sources; they vary with variety and altitude. Planting months are shown only for potato, tomato, wheat and barley.": "Aylar yayımlanmış kaynaklardan alınmıştır ve yaklaşıktır; çeşide ve yüksekliğe göre değişir. Ekim/dikim ayları yalnızca patates, domates, buğday ve arpa için gösterilir.",
   "Low water need": "Az su ister",
   "Medium water need": "Orta düzeyde su ister",
   "High water need": "Çok su ister",

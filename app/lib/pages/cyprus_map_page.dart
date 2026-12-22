@@ -1,16 +1,27 @@
 import 'dart:math' as math;
 
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n.dart';
 import '../services/app_storage.dart';
+import '../services/crop_seasons.dart';
 import '../services/cyprus_regions.dart';
+import '../services/farm_advice.dart';
+import '../services/weather_service.dart';
 import '../theme.dart';
+import '../widgets/current_weather.dart' show weatherIcon;
 import 'crop_page.dart';
 
 /// Schematic map of Cyprus with farming regions and the crops grown there.
 class CyprusMapPage extends StatefulWidget {
-  const CyprusMapPage({super.key});
+  const CyprusMapPage({super.key, this.service, this.month});
+
+  /// Can be injected in tests.
+  final WeatherService? service;
+
+  /// Month shown first in the season card; the current month by default.
+  final int? month;
 
   @override
   State<CyprusMapPage> createState() => _CyprusMapPageState();
@@ -18,6 +29,21 @@ class CyprusMapPage extends StatefulWidget {
 
 class _CyprusMapPageState extends State<CyprusMapPage> {
   var _selected = 0;
+  late final _service = widget.service ?? WeatherService(offlineCopies: false);
+
+  /// Weather of the regions opened so far.
+  final _weather = <int, Future<_RegionWeather>>{};
+
+  Future<_RegionWeather> _load(CyprusRegion region) async {
+    final place = geoPlace(region.lat, region.lon);
+    final (now, forecast) = await (
+      _service.getWeather(place),
+      _service.forecast(place),
+    ).wait;
+    final next48 = upcoming(forecast, DateTime.now(), 48);
+    if (!now.success || next48.isEmpty) throw StateError('No region weather');
+    return (now: now, next48: next48);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -69,49 +95,68 @@ class _CyprusMapPageState extends State<CyprusMapPage> {
           Card(
             child: Padding(
               padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: ValueListenableBuilder<int>(
-                valueListenable: AppStorage.changed,
-                builder: (context, _, child) {
-                  final mine = {
-                    for (final c in AppStorage.farmCrops)
-                      (c['name'] as String).toLowerCase(),
-                  };
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          IconBadge(Icons.place, color: context.farm.leaf),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              context.tr(region.name),
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 10),
-                      Text(
-                        context.tr(region.summary),
-                        style: TextStyle(color: context.farm.muted),
-                      ),
-                      SizedBox(height: 8),
-                      for (final crop in region.crops)
-                        _CropRow(
-                          crop: crop,
-                          added:
-                              mine.contains(crop.name.toLowerCase()) ||
-                              mine.contains(
-                                context.tr(crop.name).toLowerCase(),
+              child: ListenableBuilder(
+                listenable: AppStorage.changed,
+                builder: (context, _) => FutureBuilder<_RegionWeather>(
+                  future: _weather[_selected] ??= _load(region),
+                  builder: (context, snapshot) {
+                    // While another region loads, the snapshot still holds the
+                    // previous region's data.
+                    final loading =
+                        snapshot.connectionState != ConnectionState.done;
+                    final weather = loading ? null : snapshot.data;
+                    final mine = {
+                      for (final c in AppStorage.farmCrops)
+                        (c['name'] as String).toLowerCase(),
+                    };
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            IconBadge(Icons.place, color: context.farm.leaf),
+                            SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                context.tr(region.name),
+                                style: Theme.of(context).textTheme.titleLarge,
                               ),
+                            ),
+                          ],
                         ),
-                    ],
-                  );
-                },
+                        SizedBox(height: 10),
+                        Text(
+                          context.tr(region.summary),
+                          style: TextStyle(color: context.farm.muted),
+                        ),
+                        SizedBox(height: 12),
+                        _WeatherPanel(
+                          weather: weather,
+                          loading: loading,
+                          onRetry: () => setState(() {
+                            _weather.remove(_selected);
+                          }),
+                        ),
+                        SizedBox(height: 4),
+                        for (final crop in region.crops)
+                          _CropRow(
+                            crop: crop,
+                            next48: weather?.next48,
+                            added:
+                                mine.contains(crop.name.toLowerCase()) ||
+                                mine.contains(
+                                  context.tr(crop.name).toLowerCase(),
+                                ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),
+          SizedBox(height: 6),
+          _SeasonCard(initialMonth: widget.month ?? DateTime.now().month),
           SizedBox(height: 8),
           Text(
             context.tr(
@@ -125,9 +170,287 @@ class _CyprusMapPageState extends State<CyprusMapPage> {
   }
 }
 
+/// What is planted and harvested in Cyprus in one month.
+class _SeasonCard extends StatefulWidget {
+  const _SeasonCard({required this.initialMonth});
+  final int initialMonth;
+
+  @override
+  State<_SeasonCard> createState() => _SeasonCardState();
+}
+
+class _SeasonCardState extends State<_SeasonCard> {
+  late var _month = widget.initialMonth;
+
+  void _move(int by) => setState(() {
+    _month = (_month - 1 + by) % 12 + 1;
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final language = Localizations.localeOf(context).languageCode;
+    List<String> crops(bool Function(CropSeason) test) => [
+      for (final e in cropSeasons.entries)
+        if (test(e.value)) context.tr(e.key),
+    ];
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                IconBadge(Icons.calendar_month, color: context.farm.leaf),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    context.tr('Month by month'),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: context.tr('Previous month'),
+                  onPressed: () => _move(-1),
+                  icon: Icon(Icons.chevron_left),
+                ),
+                Expanded(
+                  child: Text(
+                    DateFormat('LLLL', language).format(DateTime(2000, _month)),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                IconButton(
+                  tooltip: context.tr('Next month'),
+                  onPressed: () => _move(1),
+                  icon: Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+            _SeasonList(
+              icon: Icons.grass,
+              color: context.farm.good,
+              title: context.tr('Sowing or planting'),
+              crops: crops((s) => s.plantsIn(_month)),
+            ),
+            SizedBox(height: 12),
+            _SeasonList(
+              icon: Icons.agriculture,
+              color: context.farm.caution,
+              title: context.tr('Harvest'),
+              crops: crops((s) => s.harvestsIn(_month)),
+            ),
+            SizedBox(height: 12),
+            Text(
+              context.tr(
+                'Approximate months from published sources; they vary with variety and altitude. Planting months are shown only for potato, tomato, wheat and barley.',
+              ),
+              style: TextStyle(color: context.farm.muted, fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SeasonList extends StatelessWidget {
+  const _SeasonList({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.crops,
+  });
+  final IconData icon;
+  final Color color;
+  final String title;
+  final List<String> crops;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(icon, size: 20, color: color),
+      SizedBox(width: 10),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: TextStyle(fontWeight: FontWeight.w600)),
+            SizedBox(height: 2),
+            Text(
+              crops.isEmpty
+                  ? context.tr('None of the listed crops')
+                  : crops.join(', '),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// "Planting: Nov–Dec · Harvest: May–Jun" for one crop.
+class _SeasonLine extends StatelessWidget {
+  const _SeasonLine(this.season);
+  final CropSeason season;
+
+  @override
+  Widget build(BuildContext context) {
+    final format = DateFormat(
+      'LLL',
+      Localizations.localeOf(context).languageCode,
+    );
+    String months(List<MonthRange> ranges) => [
+      for (final (from, to) in ranges)
+        '${format.format(DateTime(2000, from))}–${format.format(DateTime(2000, to))}',
+    ].join(', ');
+    final style = TextStyle(color: context.farm.muted, fontSize: 12);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (season.planting.isNotEmpty)
+          Text(
+            '${context.tr('Sowing or planting')}: ${months(season.planting)}',
+            style: style,
+          ),
+        Text(
+          '${context.tr('Harvest')}: ${months(season.harvest)}',
+          style: style,
+        ),
+      ],
+    );
+  }
+}
+
+typedef _RegionWeather = ({WeatherData now, List<ForecastPeriod> next48});
+
+/// Current weather and the coldest temperature ahead for one region.
+class _WeatherPanel extends StatelessWidget {
+  const _WeatherPanel({
+    required this.weather,
+    required this.loading,
+    required this.onRetry,
+  });
+  final _RegionWeather? weather;
+  final bool loading;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final weather = this.weather;
+    if (loading) {
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: LinearProgressIndicator(
+          semanticsLabel: context.tr('Weather in this region'),
+        ),
+      );
+    }
+    if (weather == null) {
+      return TextButton.icon(
+        onPressed: onRetry,
+        icon: Icon(Icons.refresh, size: 18),
+        label: Text(context.tr('Region weather unavailable · Retry')),
+      );
+    }
+    final now = weather.now;
+    final lowest = weather.next48.map((p) => p.temperature).reduce(math.min);
+    final (icon, _) = weatherIcon(now.condition);
+    final muted = TextStyle(color: context.farm.muted, fontSize: 12);
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: context.farm.field,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(context.tr('Weather in this region'), style: muted),
+          SizedBox(height: 4),
+          Row(
+            children: [
+              Icon(icon, color: context.farm.caution, size: 30),
+              SizedBox(width: 10),
+              Text(
+                now.temperatureText,
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+              ),
+              SizedBox(width: 10),
+              if (now.condition != null) Expanded(child: Text(now.condition!)),
+            ],
+          ),
+          SizedBox(height: 8),
+          Text(
+            '${context.tr('Humidity')} ${now.humidityText} · ${context.tr('Wind')} ${now.windText}',
+          ),
+          SizedBox(height: 2),
+          Text(
+            context.trFill('Lowest in 48 hours: {t} °C', {
+              't': lowest.toStringAsFixed(1),
+            }),
+          ),
+          SizedBox(height: 8),
+          Text(
+            context.tr(
+              'Forecast for the marked point, next 48 hours. Frost thresholds are approximate.',
+            ),
+            style: muted,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FrostLine extends StatelessWidget {
+  const _FrostLine({required this.crop, required this.next48});
+  final String crop;
+  final List<ForecastPeriod> next48;
+
+  @override
+  Widget build(BuildContext context) {
+    final (text, color) = switch (frostAdvice(next48, crop).level) {
+      AdviceLevel.good => (
+        'No frost risk · threshold {th} °C',
+        context.farm.good,
+      ),
+      AdviceLevel.caution => (
+        'Near frost threshold · {th} °C',
+        context.farm.caution,
+      ),
+      AdviceLevel.bad => ('Frost risk · threshold {th} °C', context.farm.bad),
+    };
+    return Row(
+      children: [
+        Icon(Icons.ac_unit, size: 14, color: color),
+        SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            context.trFill(text, {
+              'th': frostThresholdFor(crop).toStringAsFixed(0),
+            }),
+            style: TextStyle(color: context.farm.ink, fontSize: 12),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _CropRow extends StatelessWidget {
-  const _CropRow({required this.crop, required this.added});
+  const _CropRow({required this.crop, required this.added, this.next48});
   final RegionCrop crop;
+
+  /// Null until the region's forecast is known.
+  final List<ForecastPeriod>? next48;
   final bool added;
 
   @override
@@ -145,27 +468,40 @@ class _CropRow extends StatelessWidget {
         context.tr(crop.name),
         style: TextStyle(fontWeight: FontWeight.w600),
       ),
-      subtitle: Semantics(
-        label: water,
-        excludeSemantics: true,
-        child: Row(
-          children: [
-            for (var i = 0; i < 3; i++)
-              Icon(
-                Icons.water_drop,
-                size: 14,
-                color: i < drops ? context.farm.water : context.farm.line,
-              ),
-            SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                water,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: context.farm.muted, fontSize: 12),
-              ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            label: water,
+            excludeSemantics: true,
+            child: Row(
+              children: [
+                for (var i = 0; i < 3; i++)
+                  Icon(
+                    Icons.water_drop,
+                    size: 14,
+                    color: i < drops ? context.farm.water : context.farm.line,
+                  ),
+                SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    water,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: context.farm.muted, fontSize: 12),
+                  ),
+                ),
+              ],
             ),
+          ),
+          if (cropSeasons[crop.name] case final season?) ...[
+            SizedBox(height: 4),
+            _SeasonLine(season),
           ],
-        ),
+          if (next48 != null) ...[
+            SizedBox(height: 4),
+            _FrostLine(crop: crop.name, next48: next48!),
+          ],
+        ],
       ),
       trailing: added
           ? Padding(

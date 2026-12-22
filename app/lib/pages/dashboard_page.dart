@@ -83,7 +83,10 @@ class DashboardPage extends StatelessWidget {
                           ),
                         ),
                         for (final name in supportedCities)
-                          DropdownMenuItem(value: name, child: Text(name)),
+                          DropdownMenuItem(
+                            value: name,
+                            child: Text(context.placeName(name)),
+                          ),
                       ],
                       onChanged: (value) {
                         if (value == null) return;

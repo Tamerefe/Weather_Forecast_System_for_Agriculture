@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:logger/logger.dart';
 
+import '../app_config.dart';
 import 'app_storage.dart';
 
 final logger = Logger();
@@ -96,10 +97,18 @@ class WeatherData {
 
 class WeatherService {
   /// [client] and [apiKeyOverride] can be injected in tests.
-  WeatherService({this._client, String? apiKeyOverride, String? proxyOverride})
-    : _apiKey = apiKeyOverride ?? apiKey,
-      _proxy =
-          proxyOverride ?? const String.fromEnvironment('WEATHER_PROXY_URL');
+  WeatherService({
+    this._client,
+    String? apiKeyOverride,
+    String? proxyOverride,
+    this.offlineCopies = true,
+  }) : _apiKey = apiKeyOverride ?? apiKey,
+       _proxy =
+           proxyOverride ?? const String.fromEnvironment('WEATHER_PROXY_URL');
+
+  /// Whether results are saved for offline use. Only a few copies fit on the
+  /// device, so screens that browse many places turn this off.
+  final bool offlineCopies;
 
   final http.Client? _client;
   final String _apiKey;
@@ -161,13 +170,15 @@ class WeatherService {
       final data = jsonDecode(body);
       _parsers[endpoint]!(data);
       try {
-        await AppStorage.saveOfflineCopy(offlineKey, body);
+        if (offlineCopies) await AppStorage.saveOfflineCopy(offlineKey, body);
       } catch (_) {
         // A full or failing device store must not hide fresh data.
       }
       return (data, null);
     } catch (error) {
-      final copy = AppStorage.loadOfflineCopy(offlineKey);
+      final copy = offlineCopies
+          ? AppStorage.loadOfflineCopy(offlineKey)
+          : null;
       if (copy != null &&
           DateTime.now().toUtc().difference(copy.savedAt) < offlineCopyLimit) {
         try {
@@ -194,7 +205,7 @@ class WeatherService {
     if (_proxy.isEmpty && _apiKey.isEmpty) {
       throw const _WeatherError('API key is not configured');
     }
-    final geo = parseGeoPlace(place);
+    final geo = cityCoordinates[place] ?? parseGeoPlace(place);
     final location = {
       ...geo == null
           ? {'q': place}

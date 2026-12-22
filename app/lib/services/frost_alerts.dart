@@ -110,7 +110,7 @@ Future<ForecastPeriod?> runFrostCheck({
 
   final lang = AppStorage.language;
   final placeName = parseGeoPlace(place) == null
-      ? place
+      ? translate(lang, place)
       : translate(lang, 'My location');
   final title = '${translate(lang, 'Frost risk')} · $placeName';
   final body = fill(
