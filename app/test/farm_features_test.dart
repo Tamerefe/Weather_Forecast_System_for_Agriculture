@@ -334,7 +334,6 @@ void main() {
         {'name': 'Tomato', 'hectares': 1.0},
       ]);
       await AppStorage.saveSelectedCrop('Tomato');
-      await AppStorage.saveLastFrostAlert('');
       expect(
         await check(forecast: forecastJson(temps: [1]), fail: true),
         isEmpty,

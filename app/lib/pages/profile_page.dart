@@ -217,36 +217,48 @@ class ProfilePage extends StatelessWidget {
                             ),
                           ),
                           if (frostAlertsSupported)
-                            SwitchListTile(
-                              secondary: IconBadge(
+                            for (final (icon, title, detail, on, change) in [
+                              (
                                 Icons.ac_unit,
-                                color: context.farm.water,
+                                'Frost alerts',
+                                'Background check every few hours for your gardens',
+                                AppStorage.frostAlertsEnabled,
+                                setFrostAlerts,
                               ),
-                              title: Text(context.tr('Frost alerts')),
-                              subtitle: Text(
-                                context.tr(
-                                  'Background check every few hours for the selected place and crop',
+                              (
+                                Icons.umbrella_outlined,
+                                'Irrigation rain alerts',
+                                'Suggests postponing planned irrigation when rain is expected',
+                                AppStorage.rainAlertsEnabled,
+                                setRainAlerts,
+                              ),
+                            ])
+                              SwitchListTile(
+                                secondary: IconBadge(
+                                  icon,
+                                  color: context.farm.water,
                                 ),
-                              ),
-                              value: AppStorage.frostAlertsEnabled,
-                              onChanged: (v) => AppStorage.perform(
-                                context,
-                                () async {
-                                  final allowed = await setFrostAlerts(v);
-                                  if (!allowed && context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          context.tr(
-                                            'Notifications are not allowed',
+                                title: Text(context.tr(title)),
+                                subtitle: Text(context.tr(detail)),
+                                value: on,
+                                onChanged: (v) =>
+                                    AppStorage.perform(context, () async {
+                                      final allowed = await change(v);
+                                      if (!allowed && context.mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              context.tr(
+                                                'Notifications are not allowed',
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                },
+                                        );
+                                      }
+                                    }),
                               ),
-                            ),
                           ExpansionTile(
                             leading: IconBadge(
                               Icons.help_outline,

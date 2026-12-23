@@ -113,8 +113,15 @@ of −0.5 °C.
 - **Crop frost thresholds:** approximate thresholds for olive, lemon, mandarin,
   tomato and cabbage, with a general default for other crops.
 - **Frost alerts (Android):** an optional background check every three hours
-  sends one notification per place and day when frost is forecast for the
-  active crop.
+  sends one notification per garden and day when frost is forecast for its
+  crop.
+- **Garden locations:** each crop can be given its own place. Choosing the crop
+  moves the forecast there, and alerts use the garden, not the phone.
+- **Weekly water budget:** approximate irrigation in m³ from the crop, the area
+  and the forecast, and how much of it the expected rain saves.
+- **Irrigation rain alerts (Android):** a notification suggests postponing
+  irrigation planned in the next 24 hours when rain is likely (60% or more)
+  before it or within 12 hours after it starts.
 
 ### Planning
 
@@ -238,7 +245,8 @@ python -m unittest discover -s server -v
 
 The Flutter tests cover:
 - the weather client and offline copies;
-- the guidance rules and frost alerts;
+- the guidance rules, frost alerts and irrigation rain alerts;
+- garden locations and the water budget;
 - reminder scheduling;
 - storage;
 - the main user flows, as widget tests.
@@ -282,8 +290,15 @@ The proxy tests cover input validation, caching and error handling.
 
 - Guidance and frost thresholds are general, approximate rules. They do not
   replace local observation or professional agronomic advice.
-- Background frost alerts and calendar reminders are available on Android
-  only. Android may delay them a few minutes to save battery.
+- The water budget is an upper estimate after
+  [FAO Irrigation and Drainage Paper 56](https://www.fao.org/4/x0490e/x0490e00.htm):
+  Hargreaves evapotranspiration, mid-season crop coefficients, 80% useful rain
+  and 90% drip efficiency (the last two are assumptions). The five-day forecast
+  is extended to seven days, but only rain in the forecast is counted. Soil
+  moisture and past rain are not included. Crops missing from the FAO table,
+  such as carob, get no figure.
+- Background frost and rain alerts and calendar reminders are available on
+  Android only. Android may delay them a few minutes to save battery.
 - The supported city list covers 13 cities in Türkiye and 9 in Cyprus. Any
   other place can be used through the device location.
 - The Cyprus crop map is schematic, and its crop lists are general information

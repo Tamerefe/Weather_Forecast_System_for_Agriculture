@@ -2,12 +2,12 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'services/app_storage.dart';
-import 'app_config.dart';
 import 'i18n.dart';
 import 'theme.dart';
 
 import 'services/event_reminders.dart';
 import 'services/frost_alerts.dart';
+import 'services/gardens.dart';
 import 'services/weather_service.dart';
 // Import the page files
 import 'pages/dashboard_page.dart';
@@ -32,13 +32,7 @@ Future<void> restoreFarmSession() async {
   await AppStorage.init();
 
   // Restore the last selected city.
-  final savedCity = AppStorage.loadSelectedCity();
-  selectedCity.value =
-      savedCity != null &&
-          (supportedCities.contains(savedCity) ||
-              parseGeoPlace(savedCity) != null)
-      ? savedCity
-      : supportedCities.first;
+  selectedCity.value = savedPlace;
 }
 
 class FarmWeatherApp extends StatelessWidget {

@@ -235,7 +235,14 @@ class WeatherService {
   /// The forecast for [place], or the last saved forecast when offline.
   Future<ForecastResult> loadForecast(String place) async {
     final (data, savedAt) = await _request(place, 'forecast');
-    return ForecastResult(_parseForecast(data), offlineSince: savedAt);
+    final latitude = data['city']?['coord']?['lat'];
+    return ForecastResult(
+      _parseForecast(data),
+      offlineSince: savedAt,
+      latitude: latitude is num && latitude.abs() <= 90
+          ? latitude.toDouble()
+          : null,
+    );
   }
 
   List<ForecastPeriod> _parseForecast(dynamic data) {
@@ -256,6 +263,7 @@ class WeatherService {
       );
       final pop = item['pop'];
       final wind = item['wind'] is Map ? item['wind']['speed'] : null;
+      final rain = item['rain'] is Map ? item['rain']['3h'] : null;
       periods.add(
         ForecastPeriod(
           time.add(Duration(seconds: offset)),
@@ -265,6 +273,9 @@ class WeatherService {
           windKmh: wind is num && wind.isFinite && wind >= 0
               ? wind * 3.6
               : null,
+          rainMm: rain is num && rain.isFinite && rain > 0
+              ? rain.toDouble()
+              : 0,
         ),
       );
     }
@@ -340,6 +351,7 @@ class ForecastPeriod {
     this.rainChance, {
     this._utcTime,
     this.windKmh,
+    this.rainMm = 0,
   });
 
   /// Wall-clock time in the forecast location (stored with UTC fields).
@@ -353,11 +365,17 @@ class ForecastPeriod {
 
   /// Wind speed in km/h, when the provider reports it.
   final double? windKmh;
+
+  /// Expected rain in the 3 hours, in mm.
+  final double rainMm;
 }
 
 class ForecastResult {
-  const ForecastResult(this.periods, {this.offlineSince});
+  const ForecastResult(this.periods, {this.offlineSince, this.latitude});
   final List<ForecastPeriod> periods;
+
+  /// Latitude of the forecast location, when the provider reports it.
+  final double? latitude;
 
   /// Set when this is the last saved forecast shown while offline.
   final DateTime? offlineSince;

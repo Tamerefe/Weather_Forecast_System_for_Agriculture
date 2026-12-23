@@ -78,7 +78,11 @@ List<ForecastPeriod> upcoming(
   ];
 }
 
-int _maxRain(List<ForecastPeriod> periods) => periods.fold(
+/// Rain chance (%) from which irrigation should be postponed.
+const postponeIrrigationRain = 60;
+
+/// The highest rain chance (%) in [periods].
+int maxRainChance(List<ForecastPeriod> periods) => periods.fold(
   0,
   (max, p) => (p.rainChance ?? 0) > max ? p.rainChance! : max,
 );
@@ -118,7 +122,7 @@ List<Advice> farmAdvice({
 
   // Spraying: drift with wind, wash-off with rain, evaporation with heat.
   final wind = currentWindKmh ?? next6.firstOrNull?.windKmh;
-  final rain6 = _maxRain(next6);
+  final rain6 = maxRainChance(next6);
   final hot6 = next6.any((p) => p.temperature >= 30);
   if (rain6 >= 50) {
     advice.add(
@@ -147,11 +151,11 @@ List<Advice> farmAdvice({
   }
 
   // Irrigation.
-  final rain24 = _maxRain(next24);
+  final rain24 = maxRainChance(next24);
   final maxTemp24 = next24
       .map((p) => p.temperature)
       .reduce((a, b) => a > b ? a : b);
-  if (rain24 >= 60) {
+  if (rain24 >= postponeIrrigationRain) {
     advice.add(
       Advice('Irrigation', AdviceLevel.bad, 'Rain expected ({p}%): postpone', {
         'p': '$rain24',
@@ -177,7 +181,7 @@ List<Advice> farmAdvice({
   }
 
   // Harvest and other field work.
-  final rain12 = _maxRain(next12);
+  final rain12 = maxRainChance(next12);
   advice.add(
     rain12 >= 50
         ? Advice(

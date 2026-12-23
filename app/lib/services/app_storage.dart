@@ -137,10 +137,29 @@ class AppStorage {
   static Future<void> saveFrostAlertsEnabled(bool value) =>
       _edit('frost_alerts', () => value);
 
-  /// `place|date` of the last frost notification, to avoid repeats.
-  static String? get lastFrostAlert => _string('last_frost_alert');
-  static Future<void> saveLastFrostAlert(String value) =>
-      _edit('last_frost_alert', () => value, notify: false);
+  /// Warnings before planned irrigation when rain is expected.
+  static bool get rainAlertsEnabled => _values['rain_alerts'] == true;
+  static Future<void> saveRainAlertsEnabled(bool value) =>
+      _edit('rain_alerts', () => value);
+
+  static const _sentLimit = 100;
+
+  /// Keys of the notifications already sent for [kind], to avoid repeats.
+  static List<String> sentAlerts(String kind) {
+    final keys = _json('sent_$kind');
+    return keys is List ? keys.whereType<String>().toList() : [];
+  }
+
+  static Future<void> addSentAlert(String kind, String key) =>
+      _edit('sent_$kind', () {
+        final keys = [...sentAlerts(kind), key];
+        return jsonEncode(
+          keys
+              .skip(keys.length > _sentLimit ? keys.length - _sentLimit : 0)
+              .toList(),
+        );
+      }, notify: false);
+
   static Future<void> saveSelectedCity(String city) =>
       _edit('selected_city', () => city);
   static bool loadNotificationsEnabled() =>
@@ -266,7 +285,12 @@ class AppStorage {
             e['hectares'] is num &&
             e['hectares'].isFinite &&
             e['hectares'] > 0)
-          {'name': e['name'], 'hectares': (e['hectares'] as num).toDouble()},
+          {
+            'name': e['name'],
+            'hectares': (e['hectares'] as num).toDouble(),
+            // Where this garden is; without it the Dashboard's place is used.
+            if (e['place'] is String) 'place': e['place'],
+          },
     ];
   }
 
@@ -290,6 +314,14 @@ class AppStorage {
     'crop_state',
     () => jsonEncode({'crops': farmCrops, 'active': name}),
   );
+  static Future<void> saveGardenPlace(String crop, String? place) =>
+      _edit('crop_state', () {
+        final rows = farmCrops;
+        for (final row in rows.where((r) => r['name'] == crop)) {
+          place == null ? row.remove('place') : row['place'] = place;
+        }
+        return jsonEncode({'crops': rows, 'active': loadSelectedCrop()});
+      });
   static Future<void> upsertCrop(String name, double area) =>
       _edit('crop_state', () {
         if (!area.isFinite || area <= 0 || name.trim().isEmpty) {

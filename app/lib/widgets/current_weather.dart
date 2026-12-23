@@ -26,6 +26,13 @@ class WeatherController extends ChangeNotifier {
         ..ignore();
   String get city => selectedCity.value;
 
+  /// Forecasts of gardens in other places, kept until the next refresh.
+  final _others = <String, Future<ForecastResult>>{};
+
+  Future<ForecastResult> forecastFor(String place) => place == city
+      ? forecast
+      : _others[place] ??= (_service.loadForecast(place)..ignore());
+
   String _language = AppStorage.language;
 
   /// Reloads so weather descriptions follow the app language.
@@ -44,6 +51,7 @@ class WeatherController extends ChangeNotifier {
   Future<void> refresh() async {
     observation = _service.getWeather(city, forceRefresh: true);
     _forecast = null;
+    _others.clear();
     notifyListeners();
     await observation;
   }
@@ -62,8 +70,9 @@ class WeatherScope extends InheritedNotifier<WeatherController> {
     required WeatherController controller,
     required super.child,
   }) : super(notifier: controller);
-  static WeatherController of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<WeatherScope>()!.notifier!;
+  static WeatherController of(BuildContext context) => maybeOf(context)!;
+  static WeatherController? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WeatherScope>()?.notifier;
 }
 
 class CurrentWeather extends StatelessWidget {

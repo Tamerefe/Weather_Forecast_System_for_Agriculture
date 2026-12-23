@@ -4,8 +4,11 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_storage.dart';
+import '../services/gardens.dart';
 import '../theme.dart';
 import '../widgets/app_header.dart';
+import '../widgets/current_weather.dart' show WeatherScope;
+import '../widgets/garden_card.dart';
 import 'cyprus_map_page.dart';
 
 /// Asks for a crop name and area and saves it to the farm. [name] pre-fills
@@ -22,6 +25,8 @@ Future<void> addCrop(BuildContext context, {String? name}) async {
       (crop) => (crop['name'] as String).toLowerCase() == name.toLowerCase(),
     );
     await AppStorage.upsertCrop(name, result['hectares']);
+    // Follow the garden if this crop already had a place.
+    if (gardenPlace(name) case final place?) await selectPlace(place);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -95,6 +100,7 @@ class CropPage extends StatelessWidget {
       await AppStorage.addEvent(date, {
         'title': '$category • $crop',
         'category': category,
+        'crop': crop,
         'minutes': time.hour * 60 + time.minute,
         'notes': reduction == null
             ? ''
@@ -195,11 +201,21 @@ class CropPage extends StatelessWidget {
                           selected: name == active,
                           onSelected: (_) => AppStorage.perform(
                             context,
-                            () => AppStorage.saveSelectedCrop(name),
+                            () => selectCrop(name),
                           ),
                         ),
                     ],
                   ),
+                  if (active != null && hectares != null) ...[
+                    SizedBox(height: 6),
+                    GardenPlaceCard(crop: active),
+                    if (WeatherScope.maybeOf(context) case final weather?)
+                      WaterBudgetCard(
+                        crop: active,
+                        hectares: hectares,
+                        weather: weather,
+                      ),
+                  ],
                   if (active != null) ...[
                     SectionLabel(context.tr('Farm calendar')),
                     Card(
@@ -259,7 +275,7 @@ class CropPage extends StatelessWidget {
                           label: Text(context.tr(name)),
                           onPressed: () => AppStorage.perform(
                             context,
-                            () => AppStorage.saveSelectedCrop(name),
+                            () => selectCrop(name),
                           ),
                         ),
                     ],

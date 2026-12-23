@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_config.dart';
 import '../i18n.dart';
 import '../services/app_storage.dart';
+import '../services/gardens.dart';
 import '../services/location_service.dart';
 import '../services/weather_service.dart';
 import '../theme.dart';
@@ -18,8 +19,7 @@ class DashboardPage extends StatelessWidget {
 
   Future<void> _select(BuildContext context, String place) async {
     await AppStorage.perform(context, () async {
-      await AppStorage.saveSelectedCity(place);
-      selectedCity.value = place;
+      await selectPlace(place);
     });
   }
 
@@ -70,10 +70,15 @@ class DashboardPage extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                       items: [
-                        if (parseGeoPlace(place) != null)
+                        // The current position and every garden's position.
+                        for (final geo in {
+                          place,
+                          for (final crop in AppStorage.farmCrops)
+                            '${crop['place']}',
+                        }.where((p) => parseGeoPlace(p) != null))
                           DropdownMenuItem(
-                            value: place,
-                            child: Text('📍 ${context.tr('My location')}'),
+                            value: geo,
+                            child: Text('📍 ${context.placeName(geo)}'),
                           ),
                         DropdownMenuItem(
                           value: _locate,

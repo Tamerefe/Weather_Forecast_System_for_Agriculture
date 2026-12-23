@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'services/app_storage.dart';
+
 extension AppTranslations on BuildContext {
   String tr(String text) =>
       translate(Localizations.localeOf(this).languageCode, text);
@@ -8,9 +10,24 @@ extension AppTranslations on BuildContext {
   String trFill(String text, Map<String, String> values) =>
       fill(tr(text), values);
 
-  /// Display name of a place: a city, or "My location" for a `geo:` place.
+  /// Display name of a place: see [placeLabel].
   String placeName(String place) =>
-      tr(place.startsWith('geo:') ? 'My location' : place);
+      placeLabel(Localizations.localeOf(this).languageCode, place);
+}
+
+/// Display name of a place: a city, the garden saved at a `geo:` place, or
+/// "My location".
+String placeLabel(String languageCode, String place) {
+  if (!place.startsWith('geo:')) return translate(languageCode, place);
+  final active = AppStorage.activeCropName;
+  final here = [
+    for (final crop in AppStorage.farmCrops)
+      if (crop['place'] == place) crop['name'] as String,
+  ];
+  if (here.isEmpty) return translate(languageCode, 'My location');
+  return fill(translate(languageCode, '{crop} garden'), {
+    'crop': translate(languageCode, here.contains(active) ? active! : here[0]),
+  });
 }
 
 /// Translation without a BuildContext (e.g. in a background task).
@@ -149,8 +166,34 @@ const _turkish = {
   "No frost expected (lowest {t} °C)": "Don beklenmiyor (en düşük {t} °C)",
   // Frost alerts
   "Frost alerts": "Don uyarıları",
-  "Background check every few hours for the selected place and crop":
-      "Seçili yer ve ürün için birkaç saatte bir arka planda kontrol",
+  "{crop} garden": "{crop} bahçesi",
+  "Garden location": "Bahçe konumu",
+  "Not set · uses the place on the Dashboard":
+      "Ayarlanmadı · ana sayfadaki yer kullanılıyor",
+  "Use my current location (stand in the garden)":
+      "Şu anki konumumu kullan (bahçedeyken seçin)",
+  "Follow the place on the Dashboard": "Ana sayfadaki yeri kullan",
+  "Weekly water budget": "Haftalık su bütçesi",
+  "No published water data for this crop.":
+      "Bu ürün için yayımlanmış su ihtiyacı verisi yok.",
+  "Water budget needs the forecast · Retry":
+      "Su bütçesi için tahmin gerekli · Tekrar dene",
+  "Resting season: this crop normally needs no irrigation now.":
+      "Dinlenme dönemi: bu ürün şu an normalde sulama istemez.",
+  "irrigation for 7 days with drip": "damla sulamayla 7 günlük su",
+  "Crop use {c} · forecast rain {r}":
+      "Ürünün tüketimi {c} · beklenen yağış {r}",
+  "Rain saves about {v} of irrigation":
+      "Yağmur yaklaşık {v} sulama suyu kazandırıyor",
+  "Upper estimate for a full-grown crop (FAO-56). Soil moisture and past rain are not included; check the soil before irrigating.": "Gelişmiş ürün için üst tahmindir (FAO-56). Toprak nemi ve geçmiş yağış hesaba katılmaz; sulamadan önce toprağı kontrol edin.",
+  "Rain expected: postpone irrigation": "Yağmur bekleniyor: sulamayı erteleyin",
+  "{crop} · planned {time} · rain chance {p}%, about {mm} mm":
+      "{crop} · plan {time} · yağış olasılığı %{p}, yaklaşık {mm} mm",
+  "Irrigation rain alerts": "Sulama yağmur uyarısı",
+  "Suggests postponing planned irrigation when rain is expected":
+      "Planlı sulamadan önce yağmur bekleniyorsa ertelemenizi önerir",
+  "Background check every few hours for your gardens":
+      "Bahçeleriniz için birkaç saatte bir arka planda kontrol",
   "Notifications are not allowed": "Bildirim izni verilmedi",
   "Frost risk": "Don riski",
   "{t} °C expected at {when} for {crop} (threshold {th} °C)":
