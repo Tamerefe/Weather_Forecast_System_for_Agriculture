@@ -7,6 +7,7 @@ import '../services/app_storage.dart';
 import '../services/gardens.dart';
 import '../theme.dart';
 import '../widgets/app_header.dart';
+import '../widgets/confirm_delete.dart';
 import '../widgets/current_weather.dart' show WeatherScope;
 import '../widgets/garden_card.dart';
 import 'cyprus_map_page.dart';
@@ -42,6 +43,18 @@ Future<void> addCrop(BuildContext context, {String? name}) async {
 class CropPage extends StatelessWidget {
   const CropPage({super.key});
   static const alternatives = ['Cabbage', 'Mandarin', 'Lemon', 'Tomato'];
+
+  Future<void> _delete(BuildContext context, String crop) async {
+    final confirmed = await confirmDelete(
+      context,
+      context.trFill(
+        'Delete {crop}? Its area and garden location are removed. Calendar entries stay.',
+        {'crop': context.tr(crop)},
+      ),
+    );
+    if (!confirmed || !context.mounted) return;
+    await AppStorage.perform(context, () => deleteCrop(crop));
+  }
 
   Future<void> _plan(BuildContext context, String crop, String category) async {
     final today = DateTime.now();
@@ -187,6 +200,13 @@ class CropPage extends StatelessWidget {
                               ],
                             ),
                           ),
+                          if (hectares != null)
+                            IconButton(
+                              tooltip: context.tr('Delete crop'),
+                              color: Colors.white,
+                              icon: Icon(Icons.delete_outline),
+                              onPressed: () => _delete(context, active),
+                            ),
                         ],
                       ),
                     ),
@@ -225,7 +245,7 @@ class CropPage extends StatelessWidget {
                             padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
                             child: Text(
                               context.tr(
-                                'Plan work on this device. Calendar entries do not trigger alarms or control equipment.',
+                                'Plan work on this device. Android phones get a reminder one hour before, unless reminders are off in Profile. Entries do not control equipment.',
                               ),
                               style: TextStyle(
                                 color: context.farm.muted,

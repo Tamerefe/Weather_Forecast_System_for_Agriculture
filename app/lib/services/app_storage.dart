@@ -341,6 +341,18 @@ class AppStorage {
           'active': idx < 0 ? name : rows[idx]['name'],
         });
       });
+
+  /// Removes a crop with its area and place. If it was active, the first
+  /// remaining crop takes over.
+  static Future<void> deleteCrop(String name) => _edit('crop_state', () {
+    final rows = farmCrops..removeWhere((r) => r['name'] == name);
+    final active = loadSelectedCrop();
+    final next = rows.isEmpty ? '' : rows.first['name'];
+    return jsonEncode({
+      'crops': rows,
+      'active': active == name ? next : active,
+    });
+  });
   static List<Map<String, dynamic>> get notes {
     final items = _json('farm_notes');
     return items is List
@@ -361,4 +373,13 @@ class AppStorage {
       {'message': message, 'time': time},
     ]),
   );
+  static Future<void> deleteNote(Map<String, dynamic> note) =>
+      _edit('farm_notes', () {
+        final items = notes;
+        final index = items.indexWhere(
+          (item) => jsonEncode(item) == jsonEncode(note),
+        );
+        if (index >= 0) items.removeAt(index);
+        return jsonEncode(items);
+      });
 }

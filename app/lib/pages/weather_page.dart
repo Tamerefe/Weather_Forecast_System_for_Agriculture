@@ -227,7 +227,14 @@ class _WeatherPageState extends State<WeatherPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "${context.tr(event['category'])} · ${AppStorage.eventTime(context, event)}",
+                        [
+                          context.tr(event['category']),
+                          // Entries planned on Crop have it in the title.
+                          if (event['crop'] case final String crop
+                              when !'${event['title']}'.endsWith('• $crop'))
+                            context.tr(crop),
+                          AppStorage.eventTime(context, event),
+                        ].join(' · '),
                       ),
                       if (event['notes'].isNotEmpty)
                         Text(
@@ -308,6 +315,14 @@ class _AddEventDialogState extends State<_AddEventDialog> {
   final TextEditingController titleController = TextEditingController();
   final TextEditingController notesController = TextEditingController();
   String selectedCategory = 'Harvest';
+  final List<String> crops = [
+    for (final crop in AppStorage.farmCrops) crop['name'] as String,
+  ];
+
+  /// Empty when the event is not about one crop.
+  late String selectedCrop = crops.contains(AppStorage.activeCropName)
+      ? AppStorage.activeCropName!
+      : '';
   TimeOfDay selectedTime = TimeOfDay.now();
 
   @override
@@ -363,6 +378,27 @@ class _AddEventDialogState extends State<_AddEventDialog> {
                   }
                 },
               ),
+              if (crops.isNotEmpty) ...[
+                SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedCrop,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: context.tr('Crop')),
+                  items: [
+                    for (final crop in {...crops, ''})
+                      DropdownMenuItem(
+                        value: crop,
+                        child: Text(
+                          context.tr(crop.isEmpty ? 'No specific crop' : crop),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() {
+                    selectedCrop = value ?? '';
+                  }),
+                ),
+              ],
               SizedBox(height: 12),
               ListTile(
                 title: Text(context.tr("Time")),
@@ -405,6 +441,7 @@ class _AddEventDialogState extends State<_AddEventDialog> {
               Navigator.pop(context, {
                 'title': title,
                 'category': selectedCategory,
+                if (selectedCrop.isNotEmpty) 'crop': selectedCrop,
                 'minutes': selectedTime.hour * 60 + selectedTime.minute,
                 'notes': notesController.text.trim(),
               });

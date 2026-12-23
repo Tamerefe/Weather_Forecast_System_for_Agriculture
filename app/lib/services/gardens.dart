@@ -39,6 +39,14 @@ Future<void> selectCrop(String crop) async {
   if (place != null) await selectPlace(place);
 }
 
+/// Deletes [crop] and moves the forecast to the garden that is active next.
+Future<void> deleteCrop(String crop) async {
+  final wasActive = AppStorage.activeCropName == crop;
+  await AppStorage.deleteCrop(crop);
+  final place = gardenPlace(AppStorage.activeCropName);
+  if (wasActive && place != null) await selectPlace(place);
+}
+
 /// Saves the garden's place; null makes it follow the Dashboard again.
 Future<void> setGardenPlace(String crop, String? place) async {
   await AppStorage.saveGardenPlace(crop, place);

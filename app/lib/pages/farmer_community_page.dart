@@ -3,6 +3,7 @@ import '../i18n.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_storage.dart';
+import '../widgets/confirm_delete.dart';
 
 class FarmerCommunityPage extends StatefulWidget {
   const FarmerCommunityPage({super.key});
@@ -25,6 +26,14 @@ class _NotesState extends State<FarmerCommunityPage> {
       if (mounted && input.text.trim() == message) input.clear();
     });
     if (mounted) setState(() => saving = false);
+  }
+
+  Future<void> _delete(Map<String, dynamic> note) async {
+    if (!await confirmDelete(context, context.tr('Delete this note?')) ||
+        !mounted) {
+      return;
+    }
+    await AppStorage.perform(context, () => AppStorage.deleteNote(note));
   }
 
   @override
@@ -56,6 +65,11 @@ class _NotesState extends State<FarmerCommunityPage> {
                     return ListTile(
                       title: Text(n['message']),
                       subtitle: Text(n['time']),
+                      trailing: IconButton(
+                        tooltip: context.tr('Delete note'),
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => _delete(n),
+                      ),
                     );
                   },
                 );

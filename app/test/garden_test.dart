@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:farmweatherapp/main.dart' as app;
 import 'package:farmweatherapp/pages/crop_page.dart';
+import 'package:farmweatherapp/pages/farmer_community_page.dart';
+import 'package:farmweatherapp/pages/weather_page.dart';
 import 'package:farmweatherapp/services/app_storage.dart';
 import 'package:farmweatherapp/services/frost_alerts.dart';
 import 'package:farmweatherapp/services/gardens.dart';
@@ -288,5 +290,106 @@ void main() {
     selectedCity.value = 'Izmir';
     await app.restoreFarmSession();
     expect(selectedCity.value, olives);
+  });
+
+  group('deleting', () {
+    test('a deleted crop is no longer active or checked for frost', () async {
+      await setGardenPlace('Olive', olives);
+      await setGardenPlace('Lemon', lemons);
+      await selectCrop('Olive');
+      await deleteCrop('Olive');
+      expect(AppStorage.activeCropName, 'Lemon');
+      expect(selectedCity.value, lemons);
+      await AppStorage.saveFrostAlertsEnabled(true);
+      final now = DateTime.now().toUtc();
+      final sent = <String>[];
+      await runFrostCheck(
+        service: service((_) => forecast(now, min: -9)),
+        now: now,
+        notify: (title, body) async => sent.add(title),
+      );
+      expect(sent, ['Frost risk · Lemon garden']);
+    });
+
+    test('the last crop can go and stays gone after a restart', () async {
+      await deleteCrop('Lemon');
+      await deleteCrop('Olive');
+      await AppStorage.init();
+      expect(AppStorage.farmCrops, isEmpty);
+      expect(AppStorage.activeCropName, isNull);
+    });
+
+    testWidgets('the Crop page asks before deleting', (t) async {
+      t.view.physicalSize = const Size(1200, 3000);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(const MaterialApp(home: Scaffold(body: CropPage())));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Delete crop'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(AppStorage.farmCrops, hasLength(2));
+      for (var i = 0; i < 2; i++) {
+        await t.tap(find.byTooltip('Delete crop'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Delete'));
+        await t.pumpAndSettle();
+      }
+      expect(AppStorage.farmCrops, isEmpty);
+      expect(find.byTooltip('Delete crop'), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('only the chosen note is deleted', (t) async {
+      await AppStorage.addNote('first', '08:00');
+      await AppStorage.addNote('second', '09:00');
+      await t.pumpWidget(const MaterialApp(home: FarmerCommunityPage()));
+      await t.tap(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'first'),
+          matching: find.byTooltip('Delete note'),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('Delete'));
+      await t.pumpAndSettle();
+      expect(AppStorage.notes.map((n) => n['message']), ['second']);
+      expect(find.text('first'), findsNothing);
+    });
+  });
+
+  testWidgets('an event added on the calendar keeps its crop', (t) async {
+    t.view.physicalSize = const Size(1200, 3000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final controller = WeatherController(
+      service: service((_) => forecast(DateTime.now().toUtc())),
+    );
+    addTearDown(controller.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: Scaffold(
+          body: WeatherScope(
+            controller: controller,
+            child: const WeatherPage(),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Add Event'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'Drip');
+    await t.tap(find.text('Olive')); // the active crop is preselected
+    await t.pumpAndSettle();
+    await t.tap(find.text('Lemon').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    final event = AppStorage.loadEvents().values.single.single;
+    expect(irrigationCrop(event), 'Lemon');
+    expect(find.textContaining('Harvest · Lemon · '), findsOneWidget);
   });
 }

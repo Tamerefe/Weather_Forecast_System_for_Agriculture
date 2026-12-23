@@ -126,7 +126,8 @@ of −0.5 °C.
 ### Planning
 
 - **Farm calendar:** plan pruning, irrigation, frost checks and harvests per
-  crop. Add, review and delete events by day, week or month.
+  crop. Add, review and delete events by day, week or month, and link an event
+  to a crop so rain alerts use its garden.
 - **Calendar reminders (Android):** a phone notification one hour before each
   event. Reminders survive a device restart.
 - **Farm notes:** private notes stored on the device.
