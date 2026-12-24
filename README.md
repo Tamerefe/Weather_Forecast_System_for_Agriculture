@@ -112,8 +112,10 @@ of −0.5 °C.
 
 - **"Is today suitable?":** rule-based guidance for spraying, irrigation, field
   work and frost. It uses the forecast, the current wind and the active crop.
-- **Crop frost thresholds:** approximate thresholds for olive, lemon, mandarin,
-  tomato and cabbage, with a general default for other crops.
+- **Crop catalogue:** 91 crops grown in Cyprus in 10 categories, with search in
+  Turkish and English. Any other crop can be typed by name.
+- **Crop frost thresholds:** an approximate threshold for every crop in the
+  catalogue, with a general default for others.
 - **Frost alerts (Android):** an optional background check every three hours
   sends one notification per garden and day when frost is forecast for its
   crop.
@@ -139,6 +141,7 @@ of −0.5 °C.
 - English and Turkish interface.
 - Light and dark themes, either chosen in the profile or following the phone
   setting.
+- Areas in hectares, Cyprus donums (1,338 m²) or metric donums (1,000 m²).
 - Crops, planted area, profile name and all settings persist on the device.
 
 ## Architecture
@@ -320,8 +323,8 @@ The proxy tests cover input validation, caching and error handling.
 - The Cyprus crop map is schematic, and its crop lists are general information
   that has not been reviewed by an agronomist.
 - Planting and harvest months are approximate and compiled from published
-  sources of varying quality. Planting months are given only for potato,
-  tomato, wheat and barley:
+  sources of varying quality. They are given only where a source for Cyprus was
+  found; other crops in the catalogue show none:
   - wheat, barley and carob: W. Bevan,
     [*Notes on Agriculture in Cyprus*](https://www.gutenberg.org/ebooks/32392)
     (1919), and a dryland
@@ -333,7 +336,21 @@ The proxy tests cover input validation, caching and error handling.
   - citrus, banana, avocado and cherry: consumer guides by
     [Cyprus FAQ](https://cyprus-faq.com/en/south/miscellaneous/frukty-na-kipre-chto-i-kogda-pokupat-1/),
     [Cyprus Inform](https://www.kiprinform.com/en/articles/seasonal-fruit-in-cyprus/)
-    and [Objectif Chypre](https://objectifchypre.com/en/useful-seasonal-fruit-cyprus-month-by-month-calendar).
+    and [Objectif Chypre](https://objectifchypre.com/en/useful-seasonal-fruit-cyprus-month-by-month-calendar);
+  - other fruit and vegetables: seasonal calendars by
+    [Local Finds](https://localfinds.cy/in-season),
+    [Cyprus Sunset](https://cyprussunset.com/blog/seasonal-fruits-and-vegetables-in-cyprus-what-to-buy-each-month/)
+    and [Cyprus Sotheby's](https://www.cyprus-sothebysrealty.com/blog/Seasonal-fruits-and-vegetables-in-Cyprus--what-and-when-grows-on-the-sunny-island),
+    and almond, hazelnut, fig and watermelon from Heartland of Legends;
+  - autumn sowing of vegetables:
+    [Green Planet](https://greenplanetgardening.eu/blog/how-to-plant-a-vegetable-garden-in-cyprus).
+- The crop catalogue is broad but not complete. It draws on the
+  [2003 agricultural census](https://openknowledge.fao.org/server/api/core/bitstreams/012ded65-0dfe-44fe-9f6d-106d14eb5ba0/content),
+  the calendars above and general knowledge.
+- Frost thresholds are rounded rules of thumb. For many crops they are guided by
+  the critical temperatures in FAO's
+  [*Frost Protection*](https://www.fao.org/4/y7223e/y7223e0a.htm); for others,
+  such as herbs and tropical fruit, they are estimates.
 
 ## Contributing
 

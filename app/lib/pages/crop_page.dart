@@ -1,16 +1,33 @@
 import '../i18n.dart';
 
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_storage.dart';
+import '../services/area_unit.dart';
+import '../services/crop_catalogue.dart';
 import '../services/gardens.dart';
 import '../theme.dart';
 import '../widgets/app_header.dart';
 import '../widgets/confirm_delete.dart';
 import '../widgets/current_weather.dart' show WeatherScope;
 import '../widgets/garden_card.dart';
+import 'crop_catalogue_page.dart';
 import 'cyprus_map_page.dart';
+
+/// The name under which [crop] is already on the farm, in either language.
+String? _savedName(String crop) {
+  final known = findCrop(crop);
+  for (final row in AppStorage.farmCrops) {
+    final name = row['name'] as String;
+    if (foldName(name) == foldName(crop) ||
+        (known != null && findCrop(name) == known)) {
+      return name;
+    }
+  }
+  return null;
+}
+
+bool isOnFarm(String crop) => _savedName(crop) != null;
 
 /// Asks for a crop name and area and saves it to the farm. [name] pre-fills
 /// the name, e.g. when adding a crop from the Cyprus map.
@@ -21,10 +38,10 @@ Future<void> addCrop(BuildContext context, {String? name}) async {
   );
   if (result == null || !context.mounted) return;
   await AppStorage.perform(context, () async {
-    final name = result['name'] as String;
-    final exists = AppStorage.farmCrops.any(
-      (crop) => (crop['name'] as String).toLowerCase() == name.toLowerCase(),
-    );
+    final typed = result['name'] as String;
+    final saved = _savedName(typed);
+    final exists = saved != null;
+    final name = saved ?? typed;
     await AppStorage.upsertCrop(name, result['hectares']);
     // Follow the garden if this crop already had a place.
     if (gardenPlace(name) case final place?) await selectPlace(place);
@@ -191,7 +208,11 @@ class CropPage extends StatelessWidget {
                                 Text(
                                   hectares == null
                                       ? context.tr('Alternative crop')
-                                      : '${NumberFormat.decimalPattern(Localizations.localeOf(context).languageCode).format(hectares)} ${context.tr('hectares')}',
+                                      : AreaUnit.current.format(
+                                          hectares,
+                                          Localizations.localeOf(context)
+                                              .languageCode,
+                                        ),
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: 15,
@@ -307,6 +328,31 @@ class CropPage extends StatelessWidget {
                         horizontal: 16,
                         vertical: 6,
                       ),
+                      leading: IconBadge(Icons.menu_book_outlined),
+                      title: Text(
+                        context.tr('Crop catalogue'),
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        context.trFill(
+                          '{n} crops grown in Cyprus, by category',
+                          {'n': '${cropCatalogue.length}'},
+                        ),
+                      ),
+                      trailing: Icon(
+                        Icons.chevron_right,
+                        color: context.farm.muted,
+                      ),
+                      onTap: () => openCropCatalogue(context),
+                    ),
+                  ),
+                  SizedBox(height: 8),
+                  Card(
+                    child: ListTile(
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
                       leading: IconBadge(Icons.map_outlined),
                       title: Text(
                         context.tr('Cyprus crop map'),
@@ -346,7 +392,8 @@ class CropPage extends StatelessWidget {
 }
 
 /// Dialog for adding a crop. Owns its controllers so they are disposed only
-/// after the dialog is fully closed. Returns `{'name': String, 'hectares': double}`.
+/// after the dialog is fully closed. The area is typed in the chosen unit.
+/// Returns `{'name': String, 'hectares': double}`.
 class _AddCropDialog extends StatefulWidget {
   const _AddCropDialog({this.initialName});
   final String? initialName;
@@ -359,37 +406,35 @@ class _AddCropDialogState extends State<_AddCropDialog> {
   late final TextEditingController _nameController = TextEditingController(
     text: widget.initialName == null ? null : context.tr(widget.initialName!),
   );
-  final TextEditingController _hectaresController = TextEditingController();
+  final TextEditingController _areaController = TextEditingController();
   String? _nameError;
-  String? _hectaresError;
+  String? _areaError;
 
   @override
   void dispose() {
     _nameController.dispose();
-    _hectaresController.dispose();
+    _areaController.dispose();
     super.dispose();
   }
 
   void _submit() {
     final name = _nameController.text.trim();
     // Accept both "2.5" and "2,5".
-    final hectares = double.tryParse(
-      _hectaresController.text.trim().replaceAll(',', '.'),
+    final area = double.tryParse(
+      _areaController.text.trim().replaceAll(',', '.'),
     );
     setState(() {
       _nameError = name.isEmpty ? context.tr('Please enter a crop name') : null;
-      _hectaresError = (hectares == null || !hectares.isFinite || hectares <= 0)
+      _areaError = (area == null || !area.isFinite || area <= 0)
           ? context.tr('Please enter a valid area')
           : null;
     });
-    if (_nameError != null || _hectaresError != null) return;
-    // Keep the English name of a suggested crop so it matches its frost
-    // threshold and translation in every language.
-    final initial = widget.initialName;
-    final saved = initial != null && name == context.tr(initial)
-        ? initial
-        : name;
-    Navigator.of(context).pop({'name': saved, 'hectares': hectares});
+    if (_nameError != null || _areaError != null) return;
+    // Save a known crop under its English name so it is translated in every
+    // language.
+    final saved = findCrop(name)?.name ?? name;
+    Navigator.of(context)
+        .pop({'name': saved, 'hectares': AreaUnit.current.toHectares(area!)});
   }
 
   @override
@@ -408,12 +453,25 @@ class _AddCropDialogState extends State<_AddCropDialog> {
                 errorText: _nameError,
               ),
             ),
+            if (widget.initialName == null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  icon: Icon(Icons.menu_book_outlined, size: 18),
+                  label: Text(context.tr('Choose from the catalogue')),
+                  onPressed: () {
+                    final navigator = Navigator.of(context);
+                    navigator.pop();
+                    openCropCatalogue(navigator.context);
+                  },
+                ),
+              ),
             SizedBox(height: 16),
             TextField(
-              controller: _hectaresController,
+              controller: _areaController,
               decoration: InputDecoration(
-                hintText: context.tr('Hectares'),
-                errorText: _hectaresError,
+                hintText: context.tr(AreaUnit.current.fieldName),
+                errorText: _areaError,
               ),
               keyboardType: TextInputType.numberWithOptions(decimal: true),
               onSubmitted: (_) => _submit(),

@@ -2,6 +2,7 @@ import '../i18n.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../services/app_storage.dart';
 import '../services/weather_service.dart';
 import '../theme.dart';
 import 'current_weather.dart' show OfflineNote;
@@ -62,9 +63,12 @@ class _ForecastState extends State<_Forecast> {
   Widget build(BuildContext context) => Card(
     child: ExpansionTile(
       leading: IconBadge(Icons.date_range, color: FarmColors.forestLight),
-      title: Text(
-        '${context.tr('5-day forecast')} · ${context.placeName(widget.city)}',
-        style: TextStyle(fontWeight: FontWeight.w600),
+      title: ValueListenableBuilder<int>(
+        valueListenable: AppStorage.changed,
+        builder: (context, _, child) => Text(
+          '${context.tr('5-day forecast')} · ${context.placeName(widget.city)}',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
       ),
       onExpansionChanged: (open) {
         if (open && periods == null) load();
@@ -100,7 +104,11 @@ class _ForecastState extends State<_Forecast> {
                       color: context.farm.water,
                     ),
                     title: Text(context.tr('Below-freezing forecast')),
-                    subtitle: Text(context.placeName(widget.city)),
+                    subtitle: ValueListenableBuilder<int>(
+                      valueListenable: AppStorage.changed,
+                      builder: (context, _, child) =>
+                          Text(context.placeName(widget.city)),
+                    ),
                   ),
                 Padding(
                   padding: const EdgeInsets.only(top: 4, bottom: 8),

@@ -1,3 +1,4 @@
+import 'crop_catalogue.dart';
 import 'weather_service.dart';
 
 /// Rule-based farm advice from the forecast. The thresholds are simple,
@@ -22,47 +23,10 @@ class Advice {
   final Map<String, String> values;
 }
 
-/// Approximate temperature (°C) below which frost damage becomes likely.
-const Map<String, double> frostThresholds = {
-  'olive': -3,
-  'zeytin': -3,
-  'lemon': 0,
-  'limon': 0,
-  'mandarin': -1,
-  'mandalina': -1,
-  'tomato': 2,
-  'domates': 2,
-  'cabbage': -4,
-  'lahana': -4,
-  // Crops suggested by the Cyprus crop map.
-  'orange': -2,
-  'portakal': -2,
-  'grapefruit': -2,
-  'greyfurt': -2,
-  'barley': -8,
-  'arpa': -8,
-  'wheat': -8,
-  'buğday': -8,
-  'carob': -4,
-  'keçiboynuzu': -4,
-  'potato': -1,
-  'patates': -1,
-  'grape': -2,
-  'üzüm': -2,
-  'apple': -2,
-  'elma': -2,
-  'cherry': -2,
-  'kiraz': -2,
-  'banana': 2,
-  'muz': 2,
-  'avocado': -1,
-  'avokado': -1,
-};
-
 const double defaultFrostThreshold = 0;
 
 double frostThresholdFor(String? crop) =>
-    frostThresholds[crop?.trim().toLowerCase()] ?? defaultFrostThreshold;
+    findCrop(crop)?.frost ?? defaultFrostThreshold;
 
 /// Forecast periods from the current 3-hour slot up to [hours] ahead.
 List<ForecastPeriod> upcoming(

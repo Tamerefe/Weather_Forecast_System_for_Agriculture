@@ -5,9 +5,8 @@ import 'package:farmweatherapp/i18n.dart';
 import 'package:farmweatherapp/pages/crop_page.dart';
 import 'package:farmweatherapp/pages/cyprus_map_page.dart';
 import 'package:farmweatherapp/services/app_storage.dart';
-import 'package:farmweatherapp/services/crop_seasons.dart';
+import 'package:farmweatherapp/services/crop_catalogue.dart';
 import 'package:farmweatherapp/services/cyprus_regions.dart';
-import 'package:farmweatherapp/services/farm_advice.dart';
 import 'package:farmweatherapp/services/weather_service.dart';
 import 'package:farmweatherapp/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -91,24 +90,13 @@ void main() {
     expect(onIsland(33.5, 34.3), isFalse, reason: 'open sea');
   });
 
-  test('every region and crop has Turkish text and a frost threshold', () {
+  test('every region has Turkish text and lists catalogue crops', () {
     for (final r in cyprusRegions) {
       expect(translate('tr', r.name), isNot(r.name));
       expect(translate('tr', r.summary), isNot(r.summary));
       expect(r.crops, isNotEmpty);
       for (final c in r.crops) {
-        final turkish = translate('tr', c.name);
-        expect(turkish, isNot(c.name), reason: c.name);
-        expect(
-          frostThresholds.containsKey(c.name.toLowerCase()),
-          isTrue,
-          reason: c.name,
-        );
-        expect(
-          frostThresholds[turkish.toLowerCase()],
-          frostThresholds[c.name.toLowerCase()],
-          reason: turkish,
-        );
+        expect(findCrop(c.name), isNotNull, reason: c.name);
       }
     }
   });
@@ -159,6 +147,8 @@ void main() {
     await t.pumpWidget(mapApp('en', home: const Scaffold(body: CropPage())));
     await t.pumpAndSettle();
     await t.scrollUntilVisible(find.text('Cyprus crop map'), 200);
+    await t.ensureVisible(find.text('Cyprus crop map'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Cyprus crop map'));
     await t.pumpAndSettle();
     expect(find.byType(CyprusMapPage), findsOneWidget);
@@ -253,10 +243,10 @@ void main() {
   test('every map crop has a season and ranges may pass the new year', () {
     for (final r in cyprusRegions) {
       for (final c in r.crops) {
-        expect(cropSeasons, contains(c.name));
+        expect(findCrop(c.name)?.season, isNotNull, reason: c.name);
       }
     }
-    final orange = cropSeasons['Orange']!; // November to May
+    final orange = findCrop('Orange')!.season!; // November to May
     expect(
       [
         for (var m = 1; m <= 12; m++)
@@ -266,7 +256,7 @@ void main() {
         1, 2, 3, 4, 5, 11, 12, //
       ],
     );
-    final wheat = cropSeasons['Wheat']!;
+    final wheat = findCrop('Wheat')!.season!;
     expect(
       [
         for (var m = 1; m <= 12; m++)
@@ -291,7 +281,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Hasat: Kas–May'), findsOneWidget); // orange
     expect(find.text('Aralık'), findsOneWidget);
-    expect(find.text('Arpa, Buğday, Patates'), findsOneWidget);
+    expect(
+      find.text('Tahıl, yem ve tarla bitkileri: Arpa, Buğday'),
+      findsOneWidget,
+    );
+    expect(find.text('Kök ve soğanlı ürünler: Patates'), findsOneWidget);
     await t.tap(find.byTooltip('Sonraki ay'));
     await t.pumpAndSettle();
     expect(find.text('Ocak'), findsOneWidget);

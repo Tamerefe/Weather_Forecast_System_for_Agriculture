@@ -38,6 +38,11 @@ Future<void> restoreFarmSession() async {
 class FarmWeatherApp extends StatelessWidget {
   const FarmWeatherApp({super.key});
 
+  // Built once: a new ThemeData is never equal to the old one, so building
+  // them again after every save restyled the whole app frame by frame.
+  static final _light = farmTheme(Brightness.light);
+  static final _dark = farmTheme(Brightness.dark);
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
@@ -48,14 +53,14 @@ class FarmWeatherApp extends StatelessWidget {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         title: 'Farm Weather App',
         debugShowCheckedModeBanner: false,
-        theme: farmTheme(Brightness.light),
-        darkTheme: farmTheme(Brightness.dark),
+        theme: _light,
+        darkTheme: _dark,
         themeMode: switch (AppStorage.themeMode) {
           'light' => ThemeMode.light,
           'dark' => ThemeMode.dark,
           _ => ThemeMode.system,
         },
-        home: HomePage(),
+        home: const HomePage(),
       ),
     );
   }

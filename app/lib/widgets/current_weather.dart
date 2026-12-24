@@ -125,14 +125,18 @@ class _Observation extends StatelessWidget {
               Icon(Icons.location_on_outlined, size: 18, color: Colors.white70),
               SizedBox(width: 4),
               Expanded(
-                child: Text(
-                  '${context.tr('Current weather')} (${context.placeName(city)})',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+                // A garden is named after its crop.
+                child: ValueListenableBuilder<int>(
+                  valueListenable: AppStorage.changed,
+                  builder: (context, _, child) => Text(
+                    '${context.tr('Current weather')} (${context.placeName(city)})',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),

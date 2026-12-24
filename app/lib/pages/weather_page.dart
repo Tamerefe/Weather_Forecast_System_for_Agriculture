@@ -52,12 +52,14 @@ class _WeatherPageState extends State<WeatherPage> {
                 padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
                 child: Column(
                   children: [
-                    CurrentWeather(),
-                    ForecastCard(),
+                    // Drawn once, then only moved while the page scrolls.
+                    RepaintBoundary(child: CurrentWeather()),
+                    RepaintBoundary(child: ForecastCard()),
                     SizedBox(height: 6),
                     ValueListenableBuilder<int>(
                       valueListenable: AppStorage.changed,
-                      builder: (_, revision, child) => _buildCalendarSection(),
+                      builder: (_, revision, child) =>
+                          RepaintBoundary(child: _buildCalendarSection()),
                     ),
                   ],
                 ),

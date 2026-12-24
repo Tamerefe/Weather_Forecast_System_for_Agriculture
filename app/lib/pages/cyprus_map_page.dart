@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../i18n.dart';
 import '../services/app_storage.dart';
+import '../services/crop_catalogue.dart';
 import '../services/crop_seasons.dart';
 import '../services/cyprus_regions.dart';
 import '../services/farm_advice.dart';
@@ -105,10 +106,6 @@ class _CyprusMapPageState extends State<CyprusMapPage> {
                     final loading =
                         snapshot.connectionState != ConnectionState.done;
                     final weather = loading ? null : snapshot.data;
-                    final mine = {
-                      for (final c in AppStorage.farmCrops)
-                        (c['name'] as String).toLowerCase(),
-                    };
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -142,11 +139,7 @@ class _CyprusMapPageState extends State<CyprusMapPage> {
                           _CropRow(
                             crop: crop,
                             next48: weather?.next48,
-                            added:
-                                mine.contains(crop.name.toLowerCase()) ||
-                                mine.contains(
-                                  context.tr(crop.name).toLowerCase(),
-                                ),
+                            added: isOnFarm(crop.name),
                           ),
                       ],
                     );
@@ -189,10 +182,20 @@ class _SeasonCardState extends State<_SeasonCard> {
   @override
   Widget build(BuildContext context) {
     final language = Localizations.localeOf(context).languageCode;
-    List<String> crops(bool Function(CropSeason) test) => [
-      for (final e in cropSeasons.entries)
-        if (test(e.value)) context.tr(e.key),
-    ];
+    // One line per category that has a match.
+    List<String> crops(bool Function(CropSeason) test) {
+      final lines = <CropCategory, List<String>>{};
+      for (final crop in cropCatalogue) {
+        if (crop.season case final season? when test(season)) {
+          (lines[crop.category] ??= []).add(context.tr(crop.name));
+        }
+      }
+      return [
+        for (final MapEntry(:key, :value) in lines.entries)
+          '${context.tr(key.label)}: ${value.join(', ')}',
+      ];
+    }
+
     return Card(
       child: Padding(
         padding: EdgeInsets.fromLTRB(16, 16, 16, 16),
@@ -248,7 +251,7 @@ class _SeasonCardState extends State<_SeasonCard> {
             SizedBox(height: 12),
             Text(
               context.tr(
-                'Approximate months from published sources; they vary with variety and altitude. Planting months are shown only for potato, tomato, wheat and barley.',
+                'Approximate months from published sources; they vary with variety and altitude. Months are shown only for crops with a source for Cyprus.',
               ),
               style: TextStyle(color: context.farm.muted, fontSize: 12),
             ),
@@ -269,6 +272,8 @@ class _SeasonList extends StatelessWidget {
   final IconData icon;
   final Color color;
   final String title;
+
+  /// One line of crop names per category.
   final List<String> crops;
 
   @override
@@ -283,11 +288,9 @@ class _SeasonList extends StatelessWidget {
           children: [
             Text(title, style: TextStyle(fontWeight: FontWeight.w600)),
             SizedBox(height: 2),
-            Text(
-              crops.isEmpty
-                  ? context.tr('None of the listed crops')
-                  : crops.join(', '),
-            ),
+            if (crops.isEmpty) Text(context.tr('None of the listed crops')),
+            for (final line in crops)
+              Padding(padding: EdgeInsets.only(bottom: 4), child: Text(line)),
           ],
         ),
       ),
@@ -296,8 +299,8 @@ class _SeasonList extends StatelessWidget {
 }
 
 /// "Planting: Nov–Dec · Harvest: May–Jun" for one crop.
-class _SeasonLine extends StatelessWidget {
-  const _SeasonLine(this.season);
+class SeasonLine extends StatelessWidget {
+  const SeasonLine(this.season, {super.key});
   final CropSeason season;
 
   @override
@@ -308,7 +311,9 @@ class _SeasonLine extends StatelessWidget {
     );
     String months(List<MonthRange> ranges) => [
       for (final (from, to) in ranges)
-        '${format.format(DateTime(2000, from))}–${format.format(DateTime(2000, to))}',
+        [
+          for (final month in {from, to}) format.format(DateTime(2000, month)),
+        ].join('–'),
     ].join(', ');
     final style = TextStyle(color: context.farm.muted, fontSize: 12);
     return Column(
@@ -319,10 +324,11 @@ class _SeasonLine extends StatelessWidget {
             '${context.tr('Sowing or planting')}: ${months(season.planting)}',
             style: style,
           ),
-        Text(
-          '${context.tr('Harvest')}: ${months(season.harvest)}',
-          style: style,
-        ),
+        if (season.harvest.isNotEmpty)
+          Text(
+            '${context.tr('Harvest')}: ${months(season.harvest)}',
+            style: style,
+          ),
       ],
     );
   }
@@ -493,9 +499,9 @@ class _CropRow extends StatelessWidget {
               ],
             ),
           ),
-          if (cropSeasons[crop.name] case final season?) ...[
+          if (findCrop(crop.name)?.season case final season?) ...[
             SizedBox(height: 4),
-            _SeasonLine(season),
+            SeasonLine(season),
           ],
           if (next48 != null) ...[
             SizedBox(height: 4),

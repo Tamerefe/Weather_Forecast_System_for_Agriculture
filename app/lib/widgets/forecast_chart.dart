@@ -32,19 +32,22 @@ class ForecastChart extends StatelessWidget {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: CustomPaint(
-          size: Size(periods.length * slot, height),
-          painter: _ChartPainter(
-            periods: periods,
-            font: Theme.of(context).textTheme.labelSmall!,
-            weekday: (day) =>
-                MaterialLocalizations.of(context).formatShortMonthDay(day),
-            line: farm.caution,
-            frost: farm.water,
-            rain: farm.water,
-            text: farm.ink,
-            muted: farm.muted,
-            grid: farm.line,
+        // Lays out over a hundred labels, so keep it out of scrolling repaints.
+        child: RepaintBoundary(
+          child: CustomPaint(
+            size: Size(periods.length * slot, height),
+            painter: _ChartPainter(
+              periods: periods,
+              font: Theme.of(context).textTheme.labelSmall!,
+              weekday: (day) =>
+                  MaterialLocalizations.of(context).formatShortMonthDay(day),
+              line: farm.caution,
+              frost: farm.water,
+              rain: farm.water,
+              text: farm.ink,
+              muted: farm.muted,
+              grid: farm.line,
+            ),
           ),
         ),
       ),
@@ -104,6 +107,7 @@ class _ChartPainter extends CustomPainter {
           ? Offset(center.dx, center.dy)
           : center - Offset(painter.width / 2, 0),
     );
+    painter.dispose();
   }
 
   @override

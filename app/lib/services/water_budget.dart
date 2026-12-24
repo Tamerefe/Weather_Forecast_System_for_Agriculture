@@ -1,59 +1,11 @@
 import 'dart:math' as math;
 
+import 'crop_catalogue.dart';
 import 'weather_service.dart';
 
 /// Approximate weekly irrigation need after FAO Irrigation and Drainage
 /// Paper 56: crop need = crop coefficient x reference evapotranspiration,
 /// less forecast rain. It knows nothing about the soil or past rain.
-
-/// Mid-season crop coefficients from FAO-56, Table 12 (no ground cover; 70%
-/// canopy for citrus, wine grapes, established bananas). Crops that are not
-/// in the table, such as carob, are left out on purpose.
-const _coefficients = {
-  'olive': 0.70,
-  'orange': 0.65,
-  'mandarin': 0.65,
-  'lemon': 0.65,
-  'grapefruit': 0.65,
-  'barley': 1.15,
-  'wheat': 1.15,
-  'potato': 1.15,
-  'tomato': 1.15,
-  'cabbage': 1.05,
-  'grape': 0.70,
-  'apple': 0.95,
-  'cherry': 0.95,
-  'banana': 1.20,
-  'avocado': 0.85,
-};
-
-/// Turkish names a grower may have typed for the same crops.
-const _aliases = {
-  'zeytin': 'olive',
-  'portakal': 'orange',
-  'mandalina': 'mandarin',
-  'limon': 'lemon',
-  'greyfurt': 'grapefruit',
-  'arpa': 'barley',
-  'buğday': 'wheat',
-  'patates': 'potato',
-  'domates': 'tomato',
-  'lahana': 'cabbage',
-  'üzüm': 'grape',
-  'elma': 'apple',
-  'kiraz': 'cherry',
-  'muz': 'banana',
-  'avokado': 'avocado',
-};
-
-/// Months (from, to) without leaves or without a crop in the field.
-const _resting = {
-  'grape': (11, 3),
-  'apple': (11, 3),
-  'cherry': (11, 3),
-  'wheat': (7, 10),
-  'barley': (6, 10),
-};
 
 /// Share of irrigation water that reaches the roots with drip irrigation.
 const dripEfficiency = 0.9;
@@ -61,15 +13,10 @@ const dripEfficiency = 0.9;
 /// Share of rain assumed to be useful to the crop.
 const usefulRain = 0.8;
 
-String _key(String crop) {
-  final name = crop.trim().toLowerCase();
-  return _aliases[name] ?? name;
-}
-
-double? cropCoefficient(String crop) => _coefficients[_key(crop)];
+double? cropCoefficient(String crop) => findCrop(crop)?.kc;
 
 bool isResting(String crop, int month) {
-  final range = _resting[_key(crop)];
+  final range = findCrop(crop)?.resting;
   if (range == null) return false;
   final (from, to) = range;
   return from <= to

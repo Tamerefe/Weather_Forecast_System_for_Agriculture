@@ -178,6 +178,11 @@ class AppStorage {
   };
   static Future<void> saveThemeMode(String value) =>
       _edit('theme_mode', () => value);
+
+  /// Name of the chosen `AreaUnit`; null means hectares.
+  static String? get areaUnit => _string('area_unit');
+  static Future<void> saveAreaUnit(String value) =>
+      _edit('area_unit', () => value);
   static String get profileName =>
       _string('profile_name') ?? translate(language, 'Farmer');
   static Future<void> saveName(String value) =>

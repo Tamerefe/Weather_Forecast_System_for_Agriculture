@@ -4,7 +4,9 @@ import 'package:farmweatherapp/main.dart' as app;
 import 'package:farmweatherapp/pages/crop_page.dart';
 import 'package:farmweatherapp/pages/farmer_community_page.dart';
 import 'package:farmweatherapp/pages/weather_page.dart';
+import 'package:farmweatherapp/pages/profile_page.dart';
 import 'package:farmweatherapp/services/app_storage.dart';
+import 'package:farmweatherapp/services/area_unit.dart';
 import 'package:farmweatherapp/services/frost_alerts.dart';
 import 'package:farmweatherapp/services/gardens.dart';
 import 'package:farmweatherapp/services/irrigation_alerts.dart';
@@ -409,5 +411,42 @@ void main() {
     await t.pumpWidget(const MaterialApp(home: FarmerCommunityPage()));
     expect(find.text('08:00'), findsOneWidget);
     expect(find.text('Tue, Mar 10 · 09:00'), findsOneWidget);
+  });
+
+  group('area unit', () {
+    test('areas convert and an unknown unit means hectares', () async {
+      expect(AreaUnit.current.format(12, 'en'), '12 hectares');
+      expect(AreaUnit.donumCyprus.toHectares(1) * 10000, closeTo(1337.8, 0.01));
+      expect(AreaUnit.donumTurkiye.format(1.25, 'tr'), '12,5 dönüm');
+      await AppStorage.saveAreaUnit('acre');
+      expect(AreaUnit.current, AreaUnit.hectare);
+    });
+
+    testWidgets('a crop typed in donums is stored in hectares', (t) async {
+      t.view.physicalSize = const Size(1200, 3000);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        const MaterialApp(home: Scaffold(body: ProfilePage())),
+      );
+      await t.tap(find.text('Area unit'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Donum, Cyprus (1,338 m²)'));
+      await t.pumpAndSettle();
+      await t.pumpWidget(const MaterialApp(home: Scaffold(body: CropPage())));
+      await t.tap(find.text('Add New Crop'));
+      await t.pumpAndSettle();
+      expect(find.text('Donums'), findsOneWidget);
+      await t.enterText(find.byType(TextField).at(0), 'Orange');
+      await t.enterText(find.byType(TextField).at(1), '5');
+      await t.tap(find.text('Add'));
+      await t.pumpAndSettle();
+      expect(find.text('5 donums'), findsOneWidget);
+      expect(AppStorage.farmCrops.last['hectares'], closeTo(0.6689, 0.0001));
+      // The unit is only a view: the same crop in hectares.
+      await AppStorage.saveAreaUnit(AreaUnit.hectare.name);
+      await t.pumpAndSettle();
+      expect(find.text('0.669 hectares'), findsOneWidget);
+    });
   });
 }

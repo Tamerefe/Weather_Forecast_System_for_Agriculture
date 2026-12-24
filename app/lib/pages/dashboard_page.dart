@@ -17,6 +17,8 @@ const _locate = '__locate__';
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
 
+  static final _places = Listenable.merge([selectedCity, AppStorage.changed]);
+
   Future<void> _select(BuildContext context, String place) async {
     await AppStorage.perform(context, () async {
       await selectPlace(place);
@@ -44,9 +46,10 @@ class DashboardPage extends StatelessWidget {
           child: ListView(
             padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              ValueListenableBuilder<String>(
-                valueListenable: selectedCity,
-                builder: (context, place, _) => Container(
+              ListenableBuilder(
+                // Garden names and places come from the saved crops.
+                listenable: _places,
+                builder: (context, _) => Container(
                   margin: EdgeInsets.only(bottom: 6),
                   padding: EdgeInsets.only(left: 14, right: 8),
                   decoration: BoxDecoration(
@@ -56,7 +59,7 @@ class DashboardPage extends StatelessWidget {
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
-                      value: place,
+                      value: selectedCity.value,
                       isExpanded: true,
                       borderRadius: BorderRadius.circular(16),
                       dropdownColor: context.farm.surface,
@@ -72,7 +75,7 @@ class DashboardPage extends StatelessWidget {
                       items: [
                         // The current position and every garden's position.
                         for (final geo in {
-                          place,
+                          selectedCity.value,
                           for (final crop in AppStorage.farmCrops)
                             '${crop['place']}',
                         }.where((p) => parseGeoPlace(p) != null))

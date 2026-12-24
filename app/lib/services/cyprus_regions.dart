@@ -87,6 +87,7 @@ const cyprusRegions = [
     crops: [
       RegionCrop('Potato', WaterNeed.medium),
       RegionCrop('Tomato', WaterNeed.medium),
+      RegionCrop('Watermelon', WaterNeed.medium),
     ],
   ),
   CyprusRegion(
@@ -98,6 +99,8 @@ const cyprusRegions = [
       RegionCrop('Grape', WaterNeed.low),
       RegionCrop('Apple', WaterNeed.medium),
       RegionCrop('Cherry', WaterNeed.medium),
+      RegionCrop('Pear', WaterNeed.medium),
+      RegionCrop('Hazelnut', WaterNeed.medium),
     ],
   ),
   CyprusRegion(

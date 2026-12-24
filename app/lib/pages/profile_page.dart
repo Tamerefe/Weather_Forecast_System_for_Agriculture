@@ -1,9 +1,9 @@
 import '../i18n.dart';
 
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_storage.dart';
+import '../services/area_unit.dart';
 import '../services/event_reminders.dart';
 import '../services/frost_alerts.dart';
 import '../theme.dart';
@@ -11,6 +11,24 @@ import '../widgets/app_header.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
+  Future<void> _chooseAreaUnit(BuildContext context) async {
+    final unit = await showDialog<AreaUnit>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(ctx.tr('Area unit')),
+        children: [
+          for (final unit in AreaUnit.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, unit),
+              child: Text(ctx.tr(unit.label)),
+            ),
+        ],
+      ),
+    );
+    if (unit == null || !context.mounted) return;
+    await AppStorage.perform(context, () => AppStorage.saveAreaUnit(unit.name));
+  }
+
   Future<void> _edit(BuildContext context) async {
     var name = AppStorage.profileName;
     final result = await showDialog<String>(
@@ -115,7 +133,10 @@ class ProfilePage extends StatelessWidget {
                             ),
                             title: Text(context.tr('Planted area')),
                             trailing: Text(
-                              '${NumberFormat.decimalPattern(Localizations.localeOf(context).languageCode).format(area)} ${context.tr('hectares')}',
+                              AreaUnit.current.format(
+                                area,
+                                Localizations.localeOf(context).languageCode,
+                              ),
                               style: value,
                             ),
                           ),
@@ -196,6 +217,19 @@ class ProfilePage extends StatelessWidget {
                                 }
                               },
                             ),
+                          ),
+                          ListTile(
+                            leading: IconBadge(
+                              Icons.square_foot,
+                              color: context.farm.leaf,
+                            ),
+                            title: Text(context.tr('Area unit')),
+                            subtitle: Text(context.tr(AreaUnit.current.label)),
+                            trailing: Icon(
+                              Icons.expand_more,
+                              color: context.farm.muted,
+                            ),
+                            onTap: () => _chooseAreaUnit(context),
                           ),
                           SwitchListTile(
                             secondary: IconBadge(

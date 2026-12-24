@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'services/app_storage.dart';
+import 'services/crop_catalogue.dart';
 
 extension AppTranslations on BuildContext {
   String tr(String text) =>
@@ -32,12 +33,15 @@ String placeLabel(String languageCode, String place) {
 
 /// Translation without a BuildContext (e.g. in a background task).
 String translate(String languageCode, String text) =>
-    languageCode == 'tr' ? (_turkish[text] ?? text) : text;
+    languageCode == 'tr' ? (_turkish[text] ?? _cropNames[text] ?? text) : text;
 
 String fill(String text, Map<String, String> values) => values.entries.fold(
   text,
   (result, e) => result.replaceAll('{${e.key}}', e.value),
 );
+
+/// Crop names come from the catalogue.
+final _cropNames = {for (final c in cropCatalogue) c.name: c.turkish};
 
 const _turkish = {
   '2 weeks': '2 hafta',
@@ -105,6 +109,11 @@ const _turkish = {
   "Crop Name": "Ürün adı",
   "Hectares": "Hektar",
   "hectares": "hektar",
+  "Donums": "Dönüm",
+  "donums": "dönüm",
+  "Area unit": "Alan birimi",
+  "Donum, Cyprus (1,338 m²)": "Dönüm, Kıbrıs (1.338 m²)",
+  "Donum, Türkiye (1,000 m²)": "Dönüm, Türkiye (1.000 m²)",
   "Crop added": "Ürün eklendi",
   "Crop area updated": "Ürünün alanı güncellendi",
   "Calendar entries": "Takvim kayıtları",
@@ -204,19 +213,26 @@ const _turkish = {
   "Frost risk": "Don riski",
   "{t} °C expected at {when} for {crop} (threshold {th} °C)":
       "{crop} için {when} saatinde {t} °C bekleniyor (eşik {th} °C)",
-  // Crop names
-  "Olive": "Zeytin",
-  "Orange": "Portakal",
-  "Grapefruit": "Greyfurt",
-  "Barley": "Arpa",
-  "Wheat": "Buğday",
-  "Carob": "Keçiboynuzu",
-  "Potato": "Patates",
-  "Grape": "Üzüm",
-  "Apple": "Elma",
-  "Cherry": "Kiraz",
-  "Banana": "Muz",
-  "Avocado": "Avokado",
+  // Crop catalogue
+  "Crop catalogue": "Ürün kataloğu",
+  "{n} crops grown in Cyprus, by category":
+      "Kıbrıs'ta yetişen {n} ürün, kategorilere göre",
+  "Choose from the catalogue": "Katalogdan seç",
+  "Search crops": "Ürün ara",
+  "No crop found. You can still type any name with Add New Crop.": "Ürün bulunamadı. Yeni ürün ekle düğmesiyle istediğiniz adı yazabilirsiniz.",
+  "Frost threshold {th} °C (approx.)": "Don eşiği {th} °C (yaklaşık)",
+  "Frost thresholds are rules of thumb. Months are shown only where a source for Cyprus was found.": "Don eşikleri genel kurallardır. Aylar yalnızca Kıbrıs için kaynak bulunan ürünlerde gösterilir.",
+  "Citrus": "Narenciye",
+  "Olive, carob and nuts": "Zeytin, keçiboynuzu ve kuruyemiş",
+  "Orchard fruit": "Meyve ağaçları",
+  "Grapes, berries and subtropical fruit":
+      "Üzüm, çilek ve subtropikal meyveler",
+  "Summer vegetables": "Yazlık sebzeler",
+  "Winter and leafy vegetables": "Kışlık ve yapraklı sebzeler",
+  "Root and bulb crops": "Kök ve soğanlı ürünler",
+  "Legumes": "Baklagiller",
+  "Cereals, forage and field crops": "Tahıl, yem ve tarla bitkileri",
+  "Herbs and aromatic plants": "Otlar ve aromatik bitkiler",
   "Farmer": "Çiftçi",
   "Izmir": "İzmir",
   "Istanbul": "İstanbul",
@@ -245,7 +261,7 @@ const _turkish = {
   "Previous month": "Önceki ay",
   "Next month": "Sonraki ay",
   "None of the listed crops": "Listedeki ürünlerden yok",
-  "Approximate months from published sources; they vary with variety and altitude. Planting months are shown only for potato, tomato, wheat and barley.": "Aylar yayımlanmış kaynaklardan alınmıştır ve yaklaşıktır; çeşide ve yüksekliğe göre değişir. Ekim/dikim ayları yalnızca patates, domates, buğday ve arpa için gösterilir.",
+  "Approximate months from published sources; they vary with variety and altitude. Months are shown only for crops with a source for Cyprus.": "Aylar yayımlanmış kaynaklardan alınmıştır ve yaklaşıktır; çeşide ve yüksekliğe göre değişir. Yalnızca Kıbrıs için kaynak bulunan ürünlerin ayları gösterilir.",
   "Low water need": "Az su ister",
   "Medium water need": "Orta düzeyde su ister",
   "High water need": "Çok su ister",
@@ -266,10 +282,6 @@ const _turkish = {
   "Cool slopes with vineyards and orchards; frost is more likely here than on the coast.": "Bağ ve meyve bahçeleriyle serin yamaçlar; don riski kıyıya göre daha yüksektir.",
   "The mildest winters on the island, suited to subtropical fruit with irrigation.":
       "Adanın en ılık kışları; sulamayla subtropikal meyvelere uygundur.",
-  "Cabbage": "Lahana",
-  "Mandarin": "Mandalina",
-  "Lemon": "Limon",
-  "Tomato": "Domates",
   "Could not save changes on this device. Please try again.":
       "Değişiklikler cihaza kaydedilemedi. Tekrar deneyin.",
   "Choose a city on Dashboard. Add your crops and plan farm work on Crop. Open Weather to review or edit your calendar. Your profile and notes are saved on this device.": "Ana sayfadan şehri seçin. Ürün ekranında ürünlerinizi ekleyip işlerinizi planlayın. Hava ekranından takviminizi yönetin. Profil ve notlarınız bu cihaza kaydedilir.",
