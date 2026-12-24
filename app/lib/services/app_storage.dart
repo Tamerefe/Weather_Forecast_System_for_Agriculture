@@ -200,6 +200,16 @@ class AppStorage {
     return _validMinutes(value) && int.parse(match[2]!) < 60 ? value : null;
   }
 
+  /// Title of an event in [language]. Work planned on the Crop page is stored
+  /// as "category • crop" in English; other titles are shown as typed.
+  static String eventTitle(String language, Map<String, dynamic> event) {
+    final title = '${event['title']}';
+    final prefix = '${event['category']} • ';
+    if (!title.startsWith(prefix)) return title;
+    final category = translate(language, '${event['category']}');
+    return '$category • ${translate(language, title.substring(prefix.length))}';
+  }
+
   static String eventTime(BuildContext context, Map<String, dynamic> event) {
     final minutes = event['minutes'];
     if (_validMinutes(minutes)) {
@@ -366,13 +376,20 @@ class AppStorage {
         : [];
   }
 
-  static Future<void> addNote(String message, String time) => _edit(
-    'farm_notes',
-    () => jsonEncode([
-      ...notes,
-      {'message': message, 'time': time},
-    ]),
-  );
+  /// [day] is missing on notes saved by older versions.
+  static Future<void> addNote(String message, String time, {DateTime? day}) =>
+      _edit(
+        'farm_notes',
+        () => jsonEncode([
+          ...notes,
+          {
+            'message': message,
+            'time': time,
+            if (day != null)
+              'date': dayKey(day).toIso8601String().split('T').first,
+          },
+        ]),
+      );
   static Future<void> deleteNote(Map<String, dynamic> note) =>
       _edit('farm_notes', () {
         final items = notes;

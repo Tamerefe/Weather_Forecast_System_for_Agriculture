@@ -29,7 +29,12 @@ class NotificationPage extends StatelessWidget {
             for (final day in days)
               for (final event in events[day]!)
                 ListTile(
-                  title: Text(event['title']),
+                  title: Text(
+                    AppStorage.eventTitle(
+                      Localizations.localeOf(context).languageCode,
+                      event,
+                    ),
+                  ),
                   subtitle: Text(
                     '${MaterialLocalizations.of(context).formatMediumDate(day)} · ${AppStorage.eventTime(context, event)}',
                   ),

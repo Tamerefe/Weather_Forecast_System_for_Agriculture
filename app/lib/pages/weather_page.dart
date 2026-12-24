@@ -220,7 +220,10 @@ class _WeatherPageState extends State<WeatherPage> {
                 child: ListTile(
                   leading: _getCategoryIcon(event['category']),
                   title: Text(
-                    event['title'],
+                    AppStorage.eventTitle(
+                      Localizations.localeOf(context).languageCode,
+                      event,
+                    ),
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Column(

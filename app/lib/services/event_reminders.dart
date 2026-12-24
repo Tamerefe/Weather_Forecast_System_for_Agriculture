@@ -58,7 +58,7 @@ List<EventReminder> upcomingReminders(
       result.add(
         EventReminder(
           at,
-          '${event['title']}',
+          AppStorage.eventTitle(lang, event),
           fill(translate(lang, 'Starts at {time} · {category}'), {
             'time': time,
             'category': translate(lang, '${event['category']}'),

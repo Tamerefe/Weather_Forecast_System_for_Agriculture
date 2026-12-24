@@ -218,6 +218,8 @@ const _turkish = {
   "Banana": "Muz",
   "Avocado": "Avokado",
   "Farmer": "Çiftçi",
+  "Izmir": "İzmir",
+  "Istanbul": "İstanbul",
   "Nicosia": "Lefkoşa",
   "Kyrenia": "Girne",
   "Famagusta": "Gazimağusa",

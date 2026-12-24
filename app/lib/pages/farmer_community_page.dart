@@ -22,7 +22,7 @@ class _NotesState extends State<FarmerCommunityPage> {
     final time =
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     await AppStorage.perform(context, () async {
-      await AppStorage.addNote(message, time);
+      await AppStorage.addNote(message, time, day: now);
       if (mounted && input.text.trim() == message) input.clear();
     });
     if (mounted) setState(() => saving = false);
@@ -62,9 +62,17 @@ class _NotesState extends State<FarmerCommunityPage> {
                   itemCount: notes.length,
                   itemBuilder: (context, i) {
                     final n = notes[notes.length - i - 1];
+                    final day = DateTime.tryParse('${n['date']}');
                     return ListTile(
                       title: Text(n['message']),
-                      subtitle: Text(n['time']),
+                      subtitle: Text(
+                        [
+                          if (day != null)
+                            MaterialLocalizations.of(context)
+                                .formatMediumDate(day),
+                          n['time'],
+                        ].join(' · '),
+                      ),
                       trailing: IconButton(
                         tooltip: context.tr('Delete note'),
                         icon: const Icon(Icons.delete_outline),

@@ -78,7 +78,9 @@ of −0.5 °C.
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/dashboard-light.png" width="240" alt="Dashboard with current weather"> | <img src="docs/screenshots/advice-light.png" width="240" alt="Is today suitable? guidance card"> | <img src="docs/screenshots/forecast-light.png" width="240" alt="Five-day temperature and precipitation chart"> |
 | **Farm calendar** | **Crops** | **Profile and settings** |
-| <img src="docs/screenshots/calendar-light.png" width="240" alt="Harvest and farm calendar"> | <img src="docs/screenshots/crop-light.png" width="240" alt="Crop page with planning actions"> | <img src="docs/screenshots/profile-light.png" width="240" alt="Profile with language, theme and alert settings"> |
+| <img src="docs/screenshots/calendar-light.png" width="240" alt="Harvest and farm calendar"> | <img src="docs/screenshots/crop-light.png" width="240" alt="Crop page with garden location and water budget"> | <img src="docs/screenshots/profile-light.png" width="240" alt="Profile with language, theme and alert settings"> |
+| **Cyprus crop map** | **Region crops and frost risk** | **Planting and harvest months** |
+| <img src="docs/screenshots/map-light.png" width="240" alt="Cyprus crop map with farming regions"> | <img src="docs/screenshots/region-light.png" width="240" alt="Crops of a region with water need, harvest months and frost risk"> | <img src="docs/screenshots/season-light.png" width="240" alt="Crops planted and harvested in December"> |
 
 <details>
 <summary><b>Dark theme</b></summary>
@@ -199,9 +201,14 @@ Release builds never contain the API key. Instead, they call
 | --- | --- | --- |
 | `OPENWEATHER_API_KEY` | Provider key, kept on the server | required |
 | `OPENWEATHER_REQUESTS_PER_MINUTE` | Upstream request budget per worker | `60` |
+| `HOST` | Listening address of the built-in server | `127.0.0.1` |
+| `PORT` | Listening port of the built-in server | `8080` |
 
 For a local test, run `python server/weather_proxy.py` from the repository root.
-It listens on `127.0.0.1:8080`. In production, serve the WSGI application over
+It listens on `127.0.0.1:8080`. For a demo on a host that provides HTTPS and
+runs a start command, use the same command with `HOST=0.0.0.0`; such hosts
+usually set `PORT` themselves. The built-in server handles one request at a
+time, so it is not meant for many users. In production, serve the WSGI application over
 HTTPS. For web clients, serve it on the same origin as the app. Then pass its
 URL when you build the client:
 
@@ -220,6 +227,14 @@ divide the provider quota among them. To rotate the key, update the
 environment and restart the workers.
 
 ### Android signing
+
+Create an upload key once. The command asks for the passwords; keep the file
+and the passwords safe, because updates must be signed with the same key:
+
+```sh
+cd app/android
+keytool -genkeypair -v -keystore upload-keystore.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+```
 
 Create `app/android/key.properties` (ignored by Git) on the build machine with
 `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. A relative

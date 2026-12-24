@@ -110,6 +110,9 @@ def application(environ, start_response):
 
 
 if __name__ == "__main__":
-    with make_server("127.0.0.1", 8080, application) as server:
+    # Hosts that run a start command set PORT; HOST=0.0.0.0 accepts outside
+    # connections there. The defaults serve this computer only.
+    address = os.environ.get("HOST", "127.0.0.1"), int(os.environ.get("PORT", "8080"))
+    with make_server(*address, application) as server:
         server.serve_forever()
 

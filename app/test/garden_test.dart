@@ -392,4 +392,22 @@ void main() {
     expect(irrigationCrop(event), 'Lemon');
     expect(find.textContaining('Harvest · Lemon · '), findsOneWidget);
   });
+
+  test('planned work is titled in the app language, typed titles stay', () {
+    String title(String text) =>
+        AppStorage.eventTitle('tr', {'title': text, 'category': 'Irrigation'});
+    expect(title('Irrigation • Olive'), 'Sulama • Zeytin');
+    expect(title('Irrigation • My fig'), 'Sulama • My fig');
+    expect(title('Check the pump'), 'Check the pump');
+  });
+
+  testWidgets('new notes show their date, older notes only the time', (
+    t,
+  ) async {
+    await AppStorage.addNote('older', '08:00');
+    await AppStorage.addNote('newer', '09:00', day: DateTime(2026, 3, 10));
+    await t.pumpWidget(const MaterialApp(home: FarmerCommunityPage()));
+    expect(find.text('08:00'), findsOneWidget);
+    expect(find.text('Tue, Mar 10 · 09:00'), findsOneWidget);
+  });
 }
